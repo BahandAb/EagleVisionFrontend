@@ -1349,6 +1349,10 @@ input[type=range] {
     background: var(--bg-swatch-row, transparent);
 }
 .color-picker-row > .color-swatch { position: relative; }
+/* Phones: panel padding is 14px, so the band bleeds 14px (20px would make the panel scroll sideways) */
+@media (max-width: 900px) {
+    .color-picker-row::before { left: -14px; right: -14px; }
+}
 
 
 /* ---- Colorblind symbols (Sarah): a symbol on each drawing color, switchable, saved per device ---- */
