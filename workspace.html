@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EagleVision Workspace</title>
     <link rel="stylesheet" href="tokens.css?v=81bee42c">
-    <link rel="stylesheet" href="style.css?v=c7c4882b">
+    <link rel="stylesheet" href="style.css?v=773caf43">
     <link rel="stylesheet" href="themes.css?v=f6b7a437">
     <script>
         /* Apply the saved theme before first paint (no flash). Failures fall back to the default theme. */
@@ -46,30 +46,30 @@
     <div class="main-layout">
 
         <div class="activity-bar">
-            <div class="activity-icon active" onclick="togglePanel('tools')" title="Tools">
+            <div class="activity-icon active" onclick="togglePanel('tools')" title="Tools" role="button" tabindex="0" aria-label="Tools">
                 <img class="rail-img" src="assets/ui/icon-pen.png" alt="Drawing tools">
             </div>
-            <div class="activity-icon" onclick="togglePanel('adjustments')" title="Image Adjustments">
+            <div class="activity-icon" onclick="togglePanel('adjustments')" title="Image Adjustments" role="button" tabindex="0" aria-label="Image Adjustments">
                 <img class="rail-img" src="assets/ui/icon-color-controls.png" alt="Image adjustments">
             </div>
-            <div class="activity-icon" onclick="togglePanel('gallery')" title="Gallery">
+            <div class="activity-icon" onclick="togglePanel('gallery')" title="Gallery" role="button" tabindex="0" aria-label="Gallery">
                 <img class="rail-img" src="assets/ui/icon-gallery.png" alt="Gallery">
             </div>
-            <div class="activity-icon activity-icon-stack" onclick="togglePanel('ailab')" title="AI Lab">
+            <div class="activity-icon activity-icon-stack" onclick="togglePanel('ailab')" title="AI Lab" role="button" tabindex="0" aria-label="AI Lab">
                 <img class="img-h-24 mb-4" src="assets/EagleAILogo.png" alt="AI">
                 <span class="activity-icon-label">EAGLE<br>AI</span>
             </div>
-            <div class="activity-icon" onclick="togglePanel('people')" title="Roster">
+            <div class="activity-icon" onclick="togglePanel('people')" title="Roster" role="button" tabindex="0" aria-label="Roster">
                 <img class="rail-img rail-img-wide" src="assets/ui/icon-roster.png" alt="Roster">
             </div>
-            <div class="activity-icon" onclick="togglePanel('host')" title="Host Controls">
+            <div class="activity-icon" onclick="togglePanel('host')" title="Host Controls" role="button" tabindex="0" aria-label="Host Controls">
                 <span class="material-icons">shield</span>
             </div>
-            <div class="activity-icon" onclick="togglePanel('settings')" title="Settings">
+            <div class="activity-icon" onclick="togglePanel('settings')" title="Settings" role="button" tabindex="0" aria-label="Settings">
                 <span class="material-icons">settings</span>
             </div>
             <div class="flex-1"></div>
-            <div class="activity-icon" onclick="togglePanel('code')" title="Developer Mode">
+            <div class="activity-icon" onclick="togglePanel('code')" title="Developer Mode" role="button" tabindex="0" aria-label="Developer Mode">
                 <span class="material-icons">code</span>
             </div>
         </div>
@@ -411,8 +411,8 @@
 
             <div class="toolbar-dock">
                 <button class="tool-btn active" onclick="setTool('move')" id="btnToolMove"
-                    title="Move and Zoom the Image">
-                    <span class="material-icons icon-pan-glyph">pan_tool</span>
+                    title="Move and Zoom the Image" aria-label="Move and zoom">
+                    <span class="material-icons icon-pan-glyph" aria-hidden="true">pan_tool</span>
                 </button>
                 <div class="toolbar-divider"></div>
                 <button class="tool-btn" onclick="setTool('draw')" id="btnToolDraw" title="Draw with Pen">
@@ -421,8 +421,8 @@
                 <button class="tool-btn" onclick="setTool('eraser')" id="btnToolEraser" title="Erase Your Drawings">
                     <img class="img-h-24" src="assets/Eraser.png" alt="Erase">
                 </button>
-                <button class="tool-btn" onclick="setTool('text')" id="btnToolText" title="Add Text Labels">
-                    <span class="material-icons">title</span>
+                <button class="tool-btn" onclick="setTool('text')" id="btnToolText" title="Add Text Labels" aria-label="Text">
+                    <span class="material-icons" aria-hidden="true">title</span>
                 </button>
                 <button class="tool-btn" onclick="setTool('count')" id="btnToolCount"
                     title="Count Objects (Click to Add Numbers)">
@@ -431,8 +431,8 @@
                 </button>
                 <button class="tool-btn tool-btn-undo" onclick="undoLast()" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled></button>
                 <div class="toolbar-divider"></div>
-                <button class="tool-btn" onclick="toggleFreeze()" title="Pause the Video">
-                    <span class="material-icons" id="iconFreeze">pause</span>
+                <button class="tool-btn" onclick="toggleFreeze()" title="Pause the Video" aria-label="Pause video" id="btnFreeze">
+                    <span class="material-icons" id="iconFreeze" aria-hidden="true">pause</span>
                 </button>
                 <button class="tool-btn" onclick="takeSnapshot()" title="Save Screenshot to Gallery">
                     <img class="img-h-24" src="assets/ui/icon-snapshot.png" alt="Snapshot">
@@ -451,7 +451,7 @@
 
     <script src="undo.js?v=bb0d0198"></script>
     <script src="text-tool.js?v=099e2d11"></script>
-    <script src="script.js?v=f13d55cc"></script>
+    <script src="script.js?v=e4c6cecb"></script>
 <script src="sw-register.js?v=0ea6aea7" defer></script>
 </body>
 

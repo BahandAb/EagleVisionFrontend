@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="fonts.css?v=db5611b8">
     <link rel="preload" href="assets/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="assets/fonts/fredoka-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=c7c4882b">
+    <link rel="stylesheet" href="style.css?v=773caf43">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 </head>
 <body class="landing-body">
@@ -23,30 +23,49 @@
         <p class="landing-tagline">Connect to a live microscope session.</p>
         
         <div class="input-group">
-            <input type="text" id="landingSessionInput" placeholder="CODE (e.g. 123456)" maxlength="8" autocomplete="off">
-            <input class="landing-name-input" type="text" id="landingNameInput" placeholder="YOUR NAME" maxlength="15" autocomplete="off">
+            <input type="text" id="landingSessionInput" placeholder="CODE (e.g. 123456)" maxlength="8" autocomplete="off" inputmode="numeric" aria-label="Session code">
+            <input class="landing-name-input" type="text" id="landingNameInput" placeholder="YOUR NAME" maxlength="15" autocomplete="off" aria-label="Your name">
         </div>
 
         <div class="admin-toggle-wrap">
-            <div class="admin-toggle" onclick="toggleAdminInput()">
+            <button type="button" class="admin-toggle" id="adminToggle" onclick="toggleAdminInput()" aria-expanded="false" aria-controls="adminInputDiv">
                 <span>I am the instructor.</span>
-            </div>
+            </button>
             
             <div class="mt-10" id="adminInputDiv" style="display:none;">
-                <input class="admin-input" type="password" id="landingAdminKey" placeholder="Admin Key">
+                <input class="admin-input" type="password" id="landingAdminKey" placeholder="Admin Key" aria-label="Admin key">
             </div>
         </div>
 
         <button class="btn-primary" onclick="goToWorkspace()">JOIN SESSION</button>
 
-        <p class="landing-error" id="landingError" style="display:none;"></p>
+        <p class="landing-error" id="landingError" style="display:none;" role="alert"></p>
     </div>
 
     <script>
         function toggleAdminInput() {
             const div = document.getElementById("adminInputDiv");
-            div.style.display = (div.style.display === "none") ? "block" : "none";
+            const opening = div.style.display === "none";
+            div.style.display = opening ? "block" : "none";
+            document.getElementById("adminToggle").setAttribute("aria-expanded", String(opening));
+            if (opening) document.getElementById("landingAdminKey").focus();
         }
+
+        function clearJoinError() {
+            const err = document.getElementById("landingError");
+            err.innerText = "";
+            err.style.display = "none";
+        }
+
+        // Undo the CONNECTING... state. The browser can restore this page from its
+        // back/forward cache with the button still disabled after the user goes Back.
+        function resetJoinButton() {
+            const joinBtn = document.querySelector('.btn-primary');
+            joinBtn.disabled = false;
+            joinBtn.style.opacity = '';
+            joinBtn.innerText = 'JOIN SESSION';
+        }
+        window.addEventListener('pageshow', resetJoinButton);
 
         function goToWorkspace() {
             const code = document.getElementById("landingSessionInput").value.trim();
@@ -100,6 +119,17 @@
                 });
             }
             
+            // Hide a stale error as soon as the user edits a field
+            [sessionInput, nameInput].forEach(el => el?.addEventListener('input', clearJoinError));
+
+            // Enter in the admin key field submits too
+            document.getElementById('landingAdminKey')?.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    goToWorkspace();
+                }
+            });
+
             // Enter key navigation: Name -> Submit
             if (nameInput) {
                 nameInput.addEventListener('keypress', (e) => {

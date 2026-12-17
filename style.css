@@ -1155,6 +1155,13 @@ input[type=range] {
 .landing-name-input { font-size: 18px; margin-top: 5px; }
 .admin-toggle-wrap { margin-top: 15px; text-align: left; }
 .admin-toggle {
+    /* <button> reset so it keeps the plain-text look */
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    text-align: left;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -1228,6 +1235,10 @@ input[type=range] {
     flex-shrink: 0;
     text-align: center;
     --pick-shift: -11px;           /* mockups put the bubble + eagle ~11px left of the panel center */
+}
+/* Phones: .panel-content padding drops to 14px, so match the bleed or the panel scrolls sideways */
+@media (max-width: 900px) {
+    .theme-picker { margin: auto -14px -14px; }
 }
 .theme-picker::before {
     content: "";

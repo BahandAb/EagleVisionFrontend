@@ -71,6 +71,7 @@ window.onload = function () {
     window.addEventListener('resize', resizeCanvas);
 
     initSidebarResize();
+    initRailKeyboard();
 
     canvas.addEventListener('mousedown', handleStart);
     canvas.addEventListener('mousemove', handleMove);
@@ -86,6 +87,15 @@ window.onload = function () {
     updateTransform();
     updateEraserIcon();
 };
+
+// Rail tabs are divs with role="button"; let Enter and Space open them like a click.
+function initRailKeyboard() {
+    document.querySelectorAll('.activity-icon[role="button"]').forEach(el => {
+        el.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+        });
+    });
+}
 
 // --- SIDEBAR RESIZE (DESKTOP ONLY) ---
 const SIDEBAR_MIN_WIDTH = 220;
@@ -422,7 +432,7 @@ function startConnection() {
     });
 }
 
-function toggleFreeze() { isFrozen = !isFrozen; if (isFrozen) { videoEl.pause(); document.getElementById('iconFreeze').innerText = "play_arrow"; } else { videoEl.play(); document.getElementById('iconFreeze').innerText = "pause"; } }
+function toggleFreeze() { isFrozen = !isFrozen; if (isFrozen) { videoEl.pause(); document.getElementById('iconFreeze').innerText = "play_arrow"; } else { videoEl.play(); document.getElementById('iconFreeze').innerText = "pause"; } const fb = document.getElementById('btnFreeze'); if (fb) fb.setAttribute('aria-label', isFrozen ? 'Resume video' : 'Pause video'); }
 function closeModal() { document.getElementById('photoModal').style.display = 'none'; }
 
 // Text annotations (add / drag / resize / rotate / edit) live in text-tool.js.
