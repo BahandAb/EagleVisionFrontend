@@ -21,7 +21,7 @@ here (see "Security" below).
 | `sw.js` | Service worker (see gotcha below); registered on every page via `sw-register.js` |
 | `docs/design/` | Design-overhaul spec (`SPEC.md`, `DECISIONS.md`, `SOURCES.md`, `reference/` images). Read before any visual change |
 
-Marketing pages (index/about) use the light-blue `--mk-*` palette; the host page keeps its own dark `--host-*` tokens; the workspace uses the app tokens. Don't mix them. Contrast was audited with a script (WCAG AA) — re-run an equivalent check after color changes.
+Marketing pages (index/about) use the light-blue `--mk-*` palette; the host page now uses the same app tokens and look as the workspace (Dec 2026; only its status badges still use `--host-*`). Don't mix them. Contrast was audited with a script (WCAG AA) — re-run an equivalent check after color changes.
 
 **Clean URLs:** internal links and redirects use extensionless paths (`/about`, `/session`,
 `/host`, `/` for home). GitHub Pages serves `about.html` at `/about` with no redirect, so don't

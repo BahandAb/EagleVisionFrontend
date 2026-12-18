@@ -129,7 +129,16 @@ function regenerateCode() {
 // ── Camera helpers ────────────────────────────
 async function populateCameras() {
   try {
-    const tmp = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    // Ask for the back camera first: phones then hand over their main rear camera,
+    // and the permission prompt is for the camera the host will actually use.
+    let tmp;
+    try {
+      tmp = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    } catch (e) {
+      tmp = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    const t0 = tmp.getVideoTracks()[0];
+    const grantedId = t0 && t0.getSettings ? t0.getSettings().deviceId : '';
     tmp.getTracks().forEach(t => t.stop());
 
     const devices = await navigator.mediaDevices.enumerateDevices();
@@ -149,10 +158,39 @@ async function populateCameras() {
       });
     });
 
+    const mainId = pickMainCamera(cams, grantedId);
+    if (mainId) { sel.value = mainId; ssel.value = mainId; }
+
     await startPreview();
   } catch (err) {
     showSetupError('Camera access denied: ' + err.message);
   }
+}
+
+// Default camera: the phone's main back camera. The host can still pick another one.
+//  - Android Chrome names cameras "camera2 0, facing back", "camera2 2, facing back"...;
+//    the lowest-numbered back camera (usually 0) is the main one.
+//  - iPhone/iPad name it "Back Camera" (the others are "Back Ultra Wide Camera" etc.).
+//  - Otherwise use the camera the browser gave for the back-camera request, or the first one.
+function pickMainCamera(cams, grantedId) {
+  if (!cams.length) return '';
+  const lower = c => (c.label || '').toLowerCase();
+
+  const android = cams
+    .map(c => ({ c, m: lower(c).match(/camera\s*2?\s*(\d+)\s*,\s*facing back/) }))
+    .filter(x => x.m)
+    .sort((a, b) => Number(a.m[1]) - Number(b.m[1]));
+  if (android.length) return android[0].c.deviceId;
+
+  const ios = cams.find(c => lower(c) === 'back camera')
+           || cams.find(c => /^back camera\b/.test(lower(c)) && !/ultra|tele|dual|triple/.test(lower(c)));
+  if (ios) return ios.deviceId;
+
+  const backish = cams.filter(c => /back|rear|environment/.test(lower(c)));
+  const granted = cams.find(c => c.deviceId === grantedId);
+  if (backish.length) return (granted && backish.includes(granted) ? granted : backish[0]).deviceId;
+
+  return (granted || cams[0]).deviceId;
 }
 
 async function startPreview() {
