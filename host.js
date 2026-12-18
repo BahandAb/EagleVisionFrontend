@@ -309,6 +309,7 @@ async function startSession() {
 
   document.getElementById('setup-screen').style.display  = 'none';
   document.getElementById('session-screen').style.display = 'flex';
+  document.body.classList.add('in-session');   // hides the app install card while teaching
   document.getElementById('hdr-code').textContent = sessionCode;
 
   startRenderLoop();

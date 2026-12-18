@@ -3,8 +3,9 @@
    really is installable. Nothing is shown on iPhone/iPad or in Safari/Firefox: those browsers
    have no install event, and people who know the Share > Add to Home Screen route can still
    use it (the manifest and icons make it open full screen with the EagleVision icon).
-   "Not now" hides the card for 30 days. Loaded on the homepage, About and the join page only,
-   so it never pops up during a class. */
+   "Not now" hides the card for 30 days. Loaded on the homepage, About, the join page and the
+   host login and setup screens. It is hidden while a host session is live (body.in-session)
+   and never loaded on the student workspace, so it never covers anything during a class. */
 (function () {
     var KEY = 'eagleInstallDismissedAt';
     var SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -17,7 +18,7 @@
         var t = 0; try { t = Number(localStorage.getItem(KEY)) || 0; } catch (e) { }
         return Date.now() - t < SNOOZE_MS;
     }
-    function hide() { if (card) { card.remove(); card = null; } }
+    function hide() { if (card) { card.remove(); card = null; } document.body.classList.remove('has-install-card'); }
 
     function show() {
         if (card || !deferred) return;
@@ -45,6 +46,7 @@
             hide();
         });
         document.body.appendChild(card);
+        document.body.classList.add('has-install-card');   // lets a page keep its bottom buttons clear of the card
     }
 
     window.addEventListener('beforeinstallprompt', function (e) {

@@ -345,6 +345,67 @@ select.ctrl-btn,
   #gate-screen h1, #setup-screen h1 { font-size: 1.35rem; }
   #gate-screen { padding-top: 2.5rem; }
   .setup-card { padding: 1rem; gap: .85rem; }
+
+  /* Dec 18: phones show each screen like an app, with no page scrolling.
+     Login and setup are exactly one screen tall; on short phones the camera preview
+     shrinks to make room, so the Start button is always on screen. They can still
+     scroll inside as a last resort (keyboard open, landscape), so nothing is cut off. */
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  #gate-screen, #setup-screen {
+    height: 100vh; height: 100dvh; min-height: 0;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    gap: .75rem;
+  }
+  #gate-screen { padding-top: max(2.5rem, env(safe-area-inset-top)); }
+  #gate-screen > *, #setup-screen > * { flex-shrink: 0; }
+  #setup-screen .setup-card { flex: 0 1 auto; min-height: 0; gap: .7rem; padding: .85rem; }
+  #setup-screen .setup-card > * { flex-shrink: 0; }
+  #setup-screen #preview-video { flex: 0 1 auto; min-height: 72px; }
+  .setup-card label { margin-bottom: .3rem; }
+  .setup-card select, .setup-card input { padding: .55rem .75rem; }
+  #session-code-display { padding: .4rem .8rem; font-size: 1.35rem; }
+  #btn-start { padding: .75rem; }
+  /* The install card sits at the bottom of the screen, so keep the Start button clear of it */
+  body.has-install-card #gate-screen,
+  body.has-install-card #setup-screen { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+
+  /* Session screen: also respect the notch and the home bar */
+  #session-screen { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
+
+  /* Panel opens only as tall as its content (up to just over half the screen), so short
+     panels like Status don't leave empty space and the video keeps as much room as it can. */
+  #side-panel.open { height: auto; max-height: 56vh; max-height: 56dvh; }
+  .panel-title { margin: 12px 14px 0; padding-bottom: 8px; }
+  .panel-body { padding: 10px 14px 12px; gap: 8px; }
+
+  /* Controls: two buttons per row instead of one per row, so the panel needs little or no scrolling */
+  #panel-controls .ctrl-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
+  #panel-controls .ctrl-group > .ctrl-label,
+  #panel-controls .ctrl-group > select,
+  #panel-controls .ctrl-group > .ctrl-btn:only-child,
+  #panel-controls .ctrl-group > .ctrl-btn:last-child:nth-child(even) { grid-column: 1 / -1; }
+  #panel-controls .ctrl-group.ctrl-inline { grid-template-columns: 1fr auto; }
+  #panel-controls .ctrl-group.ctrl-inline > .ctrl-btn { grid-column: auto; }
+  #panel-controls .ctrl-btn { min-height: 40px; padding: 6px 8px; letter-spacing: .5px; line-height: 1.2; }
+  #panel-controls select.ctrl-btn, #instruction-input { min-height: 40px; }
+  .ctrl-label { font-size: 12px; }
+  .status-row { padding: 8px 12px; }
+  .status-log { max-height: none; }
+}
+
+/* Short phones (most phones once the browser bars are showing) */
+@media (max-width: 640px) and (max-height: 700px) {
+  #setup-screen h1 { font-size: 1.2rem; }
+  #setup-screen .text-muted-normal { display: none; }   /* the "(controls what students see)" hint; the option names still say it */
+  #gate-screen { padding-top: max(1.25rem, env(safe-area-inset-top)); }
+}
+@media (max-width: 640px) and (max-height: 540px) {
+  #gate-screen, #setup-screen { gap: .5rem; padding-top: max(.75rem, env(safe-area-inset-top)); }
+  #setup-screen .setup-card { gap: .5rem; padding: .7rem; }
+  #setup-screen #preview-video { min-height: 56px; }
+  .setup-card label { margin-bottom: .2rem; font-size: 12px; }
 }
 
 @media (max-width: 380px) {
