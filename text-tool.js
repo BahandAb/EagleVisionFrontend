@@ -175,8 +175,9 @@
     }
     function positionEditor(it) {
         const f = scale / worldPerCssPx(); // world units -> on-screen pixels
-        editorEl.style.left = (panX + it.x * f) + 'px';
-        editorEl.style.top = (panY + it.y * f) + 'px';
+        const b = contentBox();
+        editorEl.style.left = (panX + b.ox * scale + it.x * f) + 'px';
+        editorEl.style.top = (panY + b.oy * scale + it.y * f) + 'px';
         editorEl.style.fontSize = (it.size * f) + 'px';
         editorEl.style.color = it.color;
         editorEl.style.transform = 'translate(-50%, -50%) rotate(' + (it.rot || 0) + 'rad)';

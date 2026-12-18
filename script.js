@@ -40,15 +40,18 @@ let startPanX = 0, startPanY = 0;
 let lastSyncTime = 0;
 
 // HISTORY STATE
-// Annotations are stored in "world" units: the square viewport is always WORLD x WORLD,
-// whatever its size on screen. That keeps drawings in the same spot when the window or
+// Annotations are stored in "world" units: the picture's square (the centered square the
+// photo or video frame fills, see contentBox) is always WORLD x WORLD, whatever its size on screen. That keeps drawings in the same spot when the window or
 // phone is resized or rotated, and lets the host's broadcast drawings land in the same
 // place on every student's screen, whatever their screen size.
 const WORLD = 1000;
 let history = [];
 let currentStroke = null;
 // World units per unzoomed CSS pixel (for sizes that should look the same on any screen).
-function worldPerCssPx() { return WORLD / Math.max(1, viewport.offsetWidth); }
+// The viewport box is not always square (phone layouts squeeze its height), so the picture
+// sits in a centered square of side s, offset by (ox, oy) inside the box (unzoomed CSS px).
+function contentBox() { const w = viewport.offsetWidth, h = viewport.offsetHeight, s = Math.max(1, Math.min(w, h)); return { s: s, ox: (w - s) / 2, oy: (h - s) / 2 }; }
+function worldPerCssPx() { return WORLD / contentBox().s; }
 
 let canvas, ctx, videoEl, photoEl, zoomLayer, viewport, statusTag;
 
@@ -191,7 +194,8 @@ function takeSnapshot() {
     // 3. Draw Annotations on top (for Local Gallery only)
     if (!annotationsHidden) {
         sCtx.save();
-        sCtx.drawImage(canvas, 0, 0, size, size);
+        const b = contentBox(), d = canvas.width / Math.max(1, viewport.offsetWidth);
+        sCtx.drawImage(canvas, d * b.ox, d * b.oy, d * b.s, d * b.s, 0, 0, size, size);
         sCtx.restore();
     }
 
@@ -296,8 +300,10 @@ function setColor(token, el) { drawColor = cssVar(token); document.querySelector
 function setThickness(t, el) { drawThickness = t; document.querySelectorAll('.thickness-btn').forEach(e => e.classList.remove('active')); el.classList.add('active'); }
 
 // --- MATH ---
-function getLocalPos(e) { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; // Same scale on both axes (the box is not always square, e.g. on phones), so marks land under the finger
-    return { x: (cx - rect.left) / rect.width * WORLD, y: (cy - rect.top) / rect.width * WORLD }; }
+function getLocalPos(e) { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    // rect includes the zoom; convert to unzoomed box px, then to the picture's square
+    const z = rect.width / Math.max(1, viewport.offsetWidth); const b = contentBox();
+    return { x: ((cx - rect.left) / z - b.ox) / b.s * WORLD, y: ((cy - rect.top) / z - b.oy) / b.s * WORLD }; }
 function clampPan() {
     const cW = viewport.offsetWidth; const cH = viewport.offsetHeight;
     const contentW = cW * scale; const contentH = cH * scale;
@@ -338,7 +344,7 @@ function handleWheel(e) { e.preventDefault(); const rect = viewport.getBoundingC
 function redrawCanvas() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height); let dotCount = 0;
-    const k = canvas.width / WORLD; ctx.setTransform(k, 0, 0, k, 0, 0);
+    const b = contentBox(), d = canvas.width / Math.max(1, viewport.offsetWidth), k = d * b.s / WORLD; ctx.setTransform(k, 0, 0, k, d * b.ox, d * b.oy);
     const px = worldPerCssPx();
     history.forEach(item => {
         if (item.type === 'stroke') { ctx.beginPath(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = item.width; ctx.globalCompositeOperation = (item.color === 'eraser') ? 'destination-out' : 'source-over'; if (item.color !== 'eraser') ctx.strokeStyle = item.color; if (item.points.length > 0) { ctx.moveTo(item.points[0].x, item.points[0].y); for (let i = 1; i < item.points.length; i++) ctx.lineTo(item.points[i].x, item.points[i].y); } ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }

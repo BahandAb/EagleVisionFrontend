@@ -1155,6 +1155,8 @@ input[type=range] {
 
 /* Static snapshot image (display:none/block is toggled by script.js inline) */
 #staticPhoto.static-photo { object-fit: contain; }
+/* Show the whole square video frame, like the photo, so drawings line up on every screen shape */
+#remoteVideo { object-fit: contain; }
 
 /* Enter-code page (session.html) */
 .back-link {
