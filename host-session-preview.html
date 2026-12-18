@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EagleVision – Host</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1e253f">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/icons/favicon-48.png">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="EagleVision">
+  <link rel="stylesheet" href="tokens.css?v=81bee42c">
+  <link rel="stylesheet" href="style.css?v=e5022847">
+  <link rel="stylesheet" href="host.css?v=c18be8f0">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+</head>
+<body>
+
+<!-- ══════════════ ACCESS GATE ══════════════ -->
+<div id="gate-screen">
+  <a class="host-back-link" href="/">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 4 7 10 13 16"/></svg>
+    Back
+  </a>
+  <h1><img class="join-logo" src="assets/EagleVisionLogo.png" alt="EagleVision"></h1>
+  <p>Enter your host access password to continue.</p>
+  <div class="setup-card setup-card-narrow">
+    <div>
+      <label for="gate-password-input">Access Password</label>
+      <input id="gate-password-input" type="password" placeholder="Enter password…" autocomplete="current-password">
+    </div>
+    <p id="gate-error"></p>
+    <button id="btn-gate-submit" class="ctrl-btn btn-gate">Continue</button>
+  </div>
+</div>
+
+<!-- ══════════════ SETUP SCREEN ══════════════ -->
+<div id="setup-screen" style="display:none;">
+  <a class="host-back-link" href="/">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 4 7 10 13 16"/></svg>
+    Back
+  </a>
+  <h1>Host a Session</h1>
+
+  <div class="setup-card">
+    <div>
+      <label for="camera-select">Camera</label>
+      <select id="camera-select"><option value="">Loading cameras…</option></select>
+    </div>
+
+    <video id="preview-video" autoplay muted playsinline></video>
+
+    <div>
+      <label for="resolution-select">Feed Quality <span class="text-muted-normal">(controls what students see — always square)</span></label>
+      <select id="resolution-select">
+        <option value="1080x1080">High – 1080 × 1080</option>
+        <option value="720x720" selected>Standard – 720 × 720</option>
+        <option value="480x480">Low – 480 × 480</option>
+        <option value="360x360">Very Low – 360 × 360</option>
+      </select>
+    </div>
+
+    <div>
+      <label>Session Code</label>
+      <div class="code-row">
+        <div id="session-code-display">------</div>
+        <button id="btn-regen" title="New code" aria-label="New code"><span class="material-icons" aria-hidden="true">refresh</span></button>
+      </div>
+    </div>
+
+    <div>
+      <label for="admin-key-input">Admin Key (optional)</label>
+      <input id="admin-key-input" type="password" placeholder="Leave blank for open session">
+    </div>
+
+    <p id="setup-error"></p>
+    <button id="btn-start">Start Session</button>
+  </div>
+</div>
+
+<!-- ══════════════ SESSION SCREEN ══════════════ -->
+<div id="session-screen">
+
+  <!-- Header (same look as the student top bar) -->
+  <div id="session-header">
+    <img src="assets/EagleVisionLogo.png" alt="EagleVision" class="header-logo">
+    <span id="badge-socket" class="badge badge-socket err">Server: connecting</span>
+    <span id="badge-lk"     class="badge badge-lk err">Video: connecting</span>
+    <div class="host-header-right">
+      <span id="hdr-viewers" class="host-viewers" title="Students watching" aria-label="0 viewers"><span class="material-icons" aria-hidden="true">group</span><span id="hdr-viewers-count">0</span></span>
+      <span id="hdr-code" class="session-code"></span>
+      <button id="btn-end" class="btn-leave top-exit">End</button>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div id="main-layout">
+
+    <!-- Activity bar -->
+    <div id="activity-bar">
+      <button class="ab-btn active" data-panel="status" title="Status" aria-label="Status">
+        <span class="material-icons" aria-hidden="true">sensors</span>
+      </button>
+      <button class="ab-btn" data-panel="roster" title="Roster" aria-label="Roster">
+        <img class="rail-img rail-img-wide" src="assets/ui/icon-roster.png" alt="">
+      </button>
+      <button class="ab-btn" data-panel="controls" title="Controls" aria-label="Controls">
+        <span class="material-icons" aria-hidden="true">tune</span>
+      </button>
+    </div>
+
+    <!-- Panel backdrop (mobile tap-to-close) -->
+    <div id="panel-backdrop"></div>
+
+    <!-- Side panel -->
+    <div id="side-panel">
+
+      <!-- Status panel -->
+      <div id="panel-status" class="panel active">
+        <div class="panel-title">
+          Status
+          <button class="panel-close-btn" onclick="closeMobilePanel()" aria-label="Close"><span class="material-icons" aria-hidden="true">expand_more</span></button>
+        </div>
+        <div class="panel-body" id="status-body">
+          <div class="status-list">
+            <div class="status-row is-wait" id="st-socket"><span class="st-dot" aria-hidden="true"></span><span class="st-name">Server</span><span class="st-val">Connecting…</span></div>
+            <div class="status-row is-wait" id="st-video"><span class="st-dot" aria-hidden="true"></span><span class="st-name">Video server</span><span class="st-val">Connecting…</span></div>
+            <div class="status-row is-wait" id="st-feed"><span class="st-dot" aria-hidden="true"></span><span class="st-name">Camera feed</span><span class="st-val">Not sent yet</span></div>
+            <div class="status-row is-wait" id="st-watch"><span class="st-dot" aria-hidden="true"></span><span class="st-name">Students watching</span><span class="st-val">0</span></div>
+          </div>
+          <p class="host-hint">Keep this page open on screen while you teach. Locking the phone or switching apps freezes the video for students.</p>
+          <div class="ctrl-group">
+            <span class="ctrl-label">Messages</span>
+            <div id="st-log" class="status-log"><p class="host-hint">No problems so far.</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Roster panel -->
+      <div id="panel-roster" class="panel">
+        <div class="panel-title">
+          Roster
+          <button class="panel-close-btn" onclick="closeMobilePanel()" aria-label="Close"><span class="material-icons" aria-hidden="true">expand_more</span></button>
+        </div>
+        <div class="panel-body" id="roster-body"></div>
+      </div>
+
+      <!-- Controls panel -->
+      <div id="panel-controls" class="panel">
+        <div class="panel-title">
+          Controls
+          <button class="panel-close-btn" onclick="closeMobilePanel()" aria-label="Close"><span class="material-icons" aria-hidden="true">expand_more</span></button>
+        </div>
+        <div class="panel-body">
+          <div class="ctrl-group">
+            <span class="ctrl-label">Camera</span>
+            <select id="session-camera-select" class="ctrl-btn is-clickable"></select>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">Broadcast</span>
+            <button class="ctrl-btn" onclick="triggerReturnLive()">Return to Live</button>
+            <button class="ctrl-btn" onclick="triggerRequestPhoto()">Request Photo</button>
+            <button class="ctrl-btn" onclick="clearAllScreens()">Clear Screens</button>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">View Mode</span>
+            <button class="ctrl-btn" onclick="setFollowMode()">Follow Mode</button>
+            <button class="ctrl-btn" onclick="setBroadcastMode()">Broadcast Mode</button>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">Framing</span>
+            <button id="btn-toggle-framing" class="ctrl-btn" onclick="toggleCrop()">Adjust Framing (Pan/Zoom)</button>
+            <button class="ctrl-btn" onclick="resetCrop()">Reset Framing</button>
+          </div>
+          <div class="ctrl-group ctrl-inline">
+            <span class="ctrl-label">Instruction</span>
+            <input id="instruction-input" type="text" placeholder="Type instruction…">
+            <button class="ctrl-btn" onclick="sendInstruction()">Send</button>
+          </div>
+          <div class="ctrl-group">
+            <button class="ctrl-btn" onclick="toggleFullscreen()">Fullscreen</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /side-panel -->
+
+    <!-- Workspace -->
+    <div id="workspace">
+      <div id="live-pill" class="live-pill is-wait" role="status" aria-live="polite"><span class="live-dot" aria-hidden="true"></span><span id="live-pill-text">Connecting…</span></div>
+      <canvas id="host-canvas" width="720" height="720"></canvas>
+    </div>
+
+  </div><!-- /main-layout -->
+</div><!-- /session-screen -->
+
+<!-- In-page messages (replace browser pop-ups) -->
+<div id="host-toasts" aria-live="assertive"></div>
+
+<!-- End session confirm -->
+<div id="end-dialog" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="end-dialog-title">
+  <div class="modal-content host-dialog">
+    <h2 id="end-dialog-title">End the session?</h2>
+    <p>Every student is disconnected and the video stops.</p>
+    <div class="host-dialog-actions">
+      <button id="end-cancel" class="ctrl-btn">Cancel</button>
+      <button id="end-confirm" class="ctrl-btn ctrl-danger">End session</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/socket.io.min.js?v=6bac03d1"></script>
+<script src="js/livekit-client.umd.js?v=1c23222c"></script>
+<script src="host.js?v=7bbcac39"></script>
+<script src="sw-register.js?v=232c1cde" defer></script>
+<script src="pwa-install.js?v=d080e4e9" defer></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{document.getElementById("gate-screen").style.display="none";document.getElementById("session-screen").style.display="flex";var p=new URLSearchParams(location.search).get("panel");if(p)setTimeout(()=>showHostPanel(p),50);});</script>
+</body>
+</html>

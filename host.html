@@ -14,8 +14,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="EagleVision">
   <link rel="stylesheet" href="tokens.css?v=81bee42c">
-  <link rel="stylesheet" href="style.css?v=a8b3b930">
-  <link rel="stylesheet" href="host.css?v=8449a9ac">
+  <link rel="stylesheet" href="style.css?v=e5022847">
+  <link rel="stylesheet" href="host.css?v=c18be8f0">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 </head>
 <body>
@@ -176,7 +176,7 @@
             <button id="btn-toggle-framing" class="ctrl-btn" onclick="toggleCrop()">Adjust Framing (Pan/Zoom)</button>
             <button class="ctrl-btn" onclick="resetCrop()">Reset Framing</button>
           </div>
-          <div class="ctrl-group">
+          <div class="ctrl-group ctrl-inline">
             <span class="ctrl-label">Instruction</span>
             <input id="instruction-input" type="text" placeholder="Type instruction…">
             <button class="ctrl-btn" onclick="sendInstruction()">Send</button>
@@ -215,7 +215,8 @@
 
 <script src="js/socket.io.min.js?v=6bac03d1"></script>
 <script src="js/livekit-client.umd.js?v=1c23222c"></script>
-<script src="host.js?v=04379c7e"></script>
-<script src="sw-register.js?v=ee70dc11" defer></script>
+<script src="host.js?v=7bbcac39"></script>
+<script src="sw-register.js?v=232c1cde" defer></script>
+<script src="pwa-install.js?v=d080e4e9" defer></script>
 </body>
 </html>

@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <!-- Prep For Madeira -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EagleVision Workspace</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1e253f">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="/assets/icons/favicon-48.png">
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="EagleVision">
+    <link rel="stylesheet" href="tokens.css?v=81bee42c">
+    <link rel="stylesheet" href="style.css?v=e5022847">
+    <link rel="stylesheet" href="themes.css?v=f6b7a437">
+    <script>(function(){var p=new URLSearchParams(location.search);sessionStorage.setItem("eagleSessionCode","001");sessionStorage.setItem("eagleUserName","Preview");sessionStorage.removeItem("eagleAdminKey");})();</script>
+<script>
+        /* Apply the saved theme before first paint (no flash). Failures fall back to the default theme. */
+        try { var t = localStorage.getItem('eagleTheme'); if (t === 'micro-pink' || t === 'chlorophyll-green') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+        try { if (localStorage.getItem('eagleSymbols') === 'on') document.documentElement.setAttribute('data-symbols', 'on'); } catch (e) {}
+    </script>
+
+    <!-- Socket.IO for signaling -->
+    <script src="js/socket.io.min.js?v=6bac03d1"></script>
+
+    <!-- LiveKit Client (v1.15.4 - confirmed working) -->
+    <script src="js/livekit-client.umd.js?v=1c23222c"></script>
+
+    <!-- OpenCV (async, loads in background) -->
+    <script src="https://docs.opencv.org/4.5.4/opencv.js" async></script>
+
+    <!-- Image processor helper -->
+    <script src="img_processor.js?v=38b5229f"></script>
+
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+</head>
+
+<body>
+
+    <div class="top-header">
+        <div class="header-left">
+            <img src="assets/EagleVisionLogo.png" alt="EagleVision" class="header-logo">
+        </div>
+        <div class="header-right">
+            <span id="displaySessionCode" class="session-code">...</span>
+            <div id="statusTag" class="tag-live" style="display:none;">● LIVE</div>
+            <button class="btn-leave top-exit" onclick="leaveSession()">EXIT</button>
+        </div>
+    </div>
+
+    <div class="main-layout">
+
+        <div class="activity-bar">
+            <div class="activity-icon active" onclick="togglePanel('tools')" title="Tools" role="button" tabindex="0" aria-label="Tools">
+                <img class="rail-img" src="assets/ui/icon-pen.png" alt="Drawing tools">
+            </div>
+            <div class="activity-icon" onclick="togglePanel('adjustments')" title="Image Adjustments" role="button" tabindex="0" aria-label="Image Adjustments">
+                <img class="rail-img" src="assets/ui/icon-color-controls.png" alt="Image adjustments">
+            </div>
+            <div class="activity-icon" onclick="togglePanel('gallery')" title="Gallery" role="button" tabindex="0" aria-label="Gallery">
+                <img class="rail-img" src="assets/ui/icon-gallery.png" alt="Gallery">
+            </div>
+            <div class="activity-icon activity-icon-stack" onclick="togglePanel('ailab')" title="AI Lab" role="button" tabindex="0" aria-label="AI Lab">
+                <img class="img-h-24 mb-4" src="assets/EagleAILogo.png" alt="AI">
+                <span class="activity-icon-label">EAGLE<br>AI</span>
+            </div>
+            <div class="activity-icon" onclick="togglePanel('people')" title="Roster" role="button" tabindex="0" aria-label="Roster">
+                <img class="rail-img rail-img-wide" src="assets/ui/icon-roster.png" alt="Roster">
+            </div>
+            <div id="tabHost" class="activity-icon" hidden onclick="togglePanel('host')" title="Host Controls" role="button" tabindex="0" aria-label="Host Controls">
+                <span class="material-icons">shield</span>
+            </div>
+            <div class="activity-icon" onclick="togglePanel('settings')" title="Settings" role="button" tabindex="0" aria-label="Settings">
+                <span class="material-icons">settings</span>
+            </div>
+            <div class="flex-1"></div>
+            <div id="tabDev" class="activity-icon" hidden onclick="togglePanel('code')" title="Developer Mode" role="button" tabindex="0" aria-label="Developer Mode">
+                <span class="material-icons">code</span>
+            </div>
+        </div>
+
+        <div id="sidePanel" class="side-panel">
+
+            <div id="panel-tools" class="panel-content active">
+                <div class="panel-header">🎨 Drawing Tools</div>
+
+                <div class="control-group">
+                    <div class="label-row">
+                        <label>Draw Color</label>
+                        <label class="switch" title="Show a symbol on each drawing color (helps tell colors apart)">
+                            <input type="checkbox" id="symbolsToggle" class="js-symbols-toggle" onchange="setSymbolsMode(this.checked)">
+                            <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                            <span class="switch-text">Symbols</span>
+                        </label>
+                    </div>
+                    <div class="color-picker-row">
+                        <button type="button" class="color-swatch draw-red active" aria-label="Red (cherries)" onclick="setColor('--draw-red', this)"><img class="swatch-symbol" src="assets/ui/symbol-cherries.png" alt=""></button>
+                        <button type="button" class="color-swatch draw-yellow" aria-label="Yellow (sun)" onclick="setColor('--draw-yellow', this)"><img class="swatch-symbol" src="assets/ui/symbol-sun.png" alt=""></button>
+                        <button type="button" class="color-swatch draw-green" aria-label="Green (plant)" onclick="setColor('--draw-green', this)"><img class="swatch-symbol" src="assets/ui/symbol-plant.png" alt=""></button>
+                        <button type="button" class="color-swatch draw-blue" aria-label="Blue (blueberries)" onclick="setColor('--draw-blue', this)"><img class="swatch-symbol" src="assets/ui/symbol-blueberries.png" alt=""></button>
+                        <button type="button" class="color-swatch draw-white" aria-label="White (cloud)" onclick="setColor('--draw-white', this)"><img class="swatch-symbol" src="assets/ui/symbol-cloud.png" alt=""></button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>Stroke Thickness</label>
+                    <div class="thickness-row">
+                        <div class="thickness-btn" onclick="setThickness(2, this)">
+                            <div class="dot-preview dot-2"></div>
+                        </div>
+                        <div class="thickness-btn active" onclick="setThickness(6, this)">
+                            <div class="dot-preview dot-6"></div>
+                        </div>
+                        <div class="thickness-btn" onclick="setThickness(12, this)">
+                            <div class="dot-preview dot-12"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>Actions</label>
+                    <button class="btn-leave w-full mb-10"
+                        onclick="clearMyScreen()">Clear My Screen</button>
+                    <button class="btn-leave w-full btn-border-muted"
+                        onclick="toggleAnnotationVisibility()">Hide/Show Annotations</button>
+                </div>
+            
+                <div class="theme-picker" id="themePicker">
+                    <p class="theme-locked-msg" id="themeLockedMsg" style="display:none;">Your teacher has disabled this feature.</p>
+                    <div class="theme-bubble" role="radiogroup" aria-label="Color theme">
+                        <button class="theme-dot theme-dot-objective-blue" role="radio" aria-checked="true" data-theme-id="objective-blue" aria-label="Objective Blue theme" title="Objective Blue" onclick="setTheme('objective-blue')"></button>
+                        <button class="theme-dot theme-dot-micro-pink" role="radio" aria-checked="false" data-theme-id="micro-pink" aria-label="Micro Pink theme" title="Micro Pink" onclick="setTheme('micro-pink')"></button>
+                        <button class="theme-dot theme-dot-chlorophyll-green" role="radio" aria-checked="false" data-theme-id="chlorophyll-green" aria-label="Chlorophyll Green theme" title="Chlorophyll Green" onclick="setTheme('chlorophyll-green')"></button>
+                    </div>
+                    <div class="theme-mascot" aria-hidden="true"></div>
+                </div>
+</div>
+
+            <div id="panel-adjustments" class="panel-content">
+                <div class="panel-header">🔧 Image Settings</div>
+                <div class="control-group">
+                    <label>Red Channel: <span class="slider-value" id="val-r">100</span></label>
+                    <input type="range" id="slider-r" min="0" max="255" value="100"
+                        oninput="updateRGB('r', this.value)">
+                </div>
+                <div class="control-group">
+                    <label>Green Channel: <span class="slider-value" id="val-g">100</span></label>
+                    <input type="range" id="slider-g" min="0" max="255" value="100"
+                        oninput="updateRGB('g', this.value)">
+                </div>
+                <div class="control-group">
+                    <label>Blue Channel: <span class="slider-value" id="val-b">100</span></label>
+                    <input type="range" id="slider-b" min="0" max="255" value="100"
+                        oninput="updateRGB('b', this.value)">
+                </div>
+                <hr class="panel-rule">
+                <div class="control-group">
+                    <label>Brightness: <span class="slider-value" id="val-brightness">100</span></label>
+                    <input type="range" id="slider-brightness" min="0" max="300" value="100"
+                        oninput="updateFilter('brightness', this.value)">
+                </div>
+                <div class="control-group">
+                    <label>Contrast: <span class="slider-value" id="val-contrast">100</span></label>
+                    <input type="range" id="slider-contrast" min="0" max="300" value="100"
+                        oninput="updateFilter('contrast', this.value)">
+                </div>
+                <div class="control-group">
+                    <label>Saturation: <span class="slider-value" id="val-saturation">100</span></label>
+                    <input type="range" id="slider-saturation" min="0" max="300" value="100"
+                        oninput="updateFilter('saturation', this.value)">
+                </div>
+                <hr class="panel-rule">
+                <div class="control-group">
+                    <label>Orientation</label>
+                    <div class="row-gap-10 mb-10">
+                        <button class="btn-leave flex-1" onclick="rotateFeed()"><span class="material-icons icon-16">rotate_right</span> 90°</button>
+                        <button class="btn-leave flex-1" onclick="normalizeFeed()">Normalize</button>
+                    </div>
+                    <div class="row-gap-10">
+                        <button id="btnFlipH" class="btn-leave flex-1" onclick="toggleFlip('h')">Flip
+                            H</button>
+                        <button id="btnFlipV" class="btn-leave flex-1" onclick="toggleFlip('v')">Flip
+                            V</button>
+                    </div>
+                </div>
+                <button class="btn-leave w-full btn-danger mt-10"
+                    onclick="resetAdjustments()">Reset All</button>
+            </div>
+
+            <div id="panel-gallery" class="panel-content">
+                <div class="panel-header">📸 My Gallery</div>
+                <div class="gallery-grid" id="galleryGrid"></div>
+            </div>
+            <!-- Eagle AI Panel -->
+            <div id="panel-ailab" class="panel-content">
+                <div class="panel-header row-between">
+                    <span class="row-center-8"><img class="img-h-20" src="assets/EagleAILogo.png" alt="Eagle AI"> Eagle AI</span>
+                    <button class="btn-leave btn-compact-xs" hidden onclick="lockEagleAI()">Exit AI</button>
+                </div>
+
+
+                <!-- Eagle AI is turned off for now. The tool is kept below, hidden, so it can come back later. -->
+                <div class="ai-coming-soon">
+                    <div class="ai-coming-soon-title">Coming soon</div>
+                    <p>Eagle AI will help you ask questions about what you see under the microscope. It isn't available yet.</p>
+                </div>
+
+                <div id="eagle-ai-tool" hidden>
+                <div class="ai-disclaimer">
+                    Eagle AI is an assistive tool and may be inaccurate. Always verify results with a qualified expert
+                    or official lab guidance before making decisions.
+                </div>
+                
+                <!-- Password Entry (shown first) -->
+                <div id="eagle-password-entry">
+                    <div class="control-group">
+                        <label>Access Code</label>
+                        <input class="panel-input mb-5" type="password" id="eaglePasswordInput" placeholder="Enter access code"
+                            onkeypress="if(event.key==='Enter') unlockEagleAI()">
+                        <button class="btn-leave w-full" onclick="unlockEagleAI()">Unlock</button>
+                        <div class="eagle-error" id="eagle-error" style="display:none;"></div>
+                    </div>
+                </div>
+                
+                <!-- Basic Tier (unlocked with basic password) -->
+                <div id="eagle-basic-tier" style="display:none;">
+                    <div class="tier-badge">Basic Access</div>
+                    <div class="control-group">
+                        <div class="ai-mode-group">
+                            <label class="ai-mode-option">
+                                <input type="radio" name="eagleModeBasic" value="quick">
+                                <span class="ai-mode-label">Quick ID <small>(one-line answer)</small></span>
+                            </label>
+                            <label class="ai-mode-option">
+                                <input type="radio" name="eagleModeBasic" value="standard" checked>
+                                <span class="ai-mode-label">Standard <small>(balanced detail)</small></span>
+                            </label>
+                            <label class="ai-mode-option disabled">
+                                <input type="radio" name="eagleModeBasic" value="detailed" disabled>
+                                <span class="ai-mode-label">Detailed <small>(full analysis)</small></span>
+                                <span class="ai-pro-badge">PRO</span>
+                            </label>
+                        </div>
+                        <button class="btn-primary w-full mt-10" onclick="analyzeSpecimen()">
+                            Analyze Specimen
+                        </button>
+                        <button class="btn-leave w-full mt-10" onclick="upgradeToPro()">
+                            Unlock Pro Features
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Pro Tier (unlocked with pro password) -->
+                <div id="eagle-pro-tier" style="display:none;">
+                    <div class="tier-badge pro">Pro Access</div>
+                    <div class="control-group">
+                        <div class="ai-mode-group">
+                            <label class="ai-mode-option">
+                                <input type="radio" name="eagleModePro" value="quick">
+                                <span class="ai-mode-label">Quick ID <small>(one-line answer)</small></span>
+                            </label>
+                            <label class="ai-mode-option">
+                                <input type="radio" name="eagleModePro" value="standard" checked>
+                                <span class="ai-mode-label">Standard <small>(balanced detail)</small></span>
+                            </label>
+                            <label class="ai-mode-option">
+                                <input type="radio" name="eagleModePro" value="detailed">
+                                <span class="ai-mode-label">Detailed <small>(full analysis)</small></span>
+                                <span class="ai-pro-badge">PRO</span>
+                            </label>
+                        </div>
+                        <button class="btn-primary w-full mt-10" onclick="analyzeSpecimen()">
+                            Analyze Specimen
+                        </button>
+                    </div>
+                    <div class="control-group">
+                        <label>Custom Question</label>
+                        <div class="custom-question-section">
+                            <textarea id="customQuestionInput" placeholder="Ask anything about the specimen..." maxlength="500"></textarea>
+                            <button class="btn-primary w-full mt-8" onclick="askCustomQuestion()">
+                                Ask Eagle AI
+                            </button>
+                            <small class="hint-sm">
+                                <span id="charCount">0</span>/500 characters
+                            </small>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Results Display (shared) -->
+                <div id="eagle-results" style="display:none;">
+                    <div class="control-group">
+                        <div class="results-header">
+                            <span class="results-label">Results</span>
+                            <div>
+                                <button class="btn-leave btn-compact" onclick="copyResults()">
+                                    Copy
+                                </button>
+                                <button class="btn-leave btn-compact ml-4" onclick="saveResults()">
+                                    Save
+                                </button>
+                            </div>
+                        </div>
+                        <div id="eagle-response" class="eagle-response"></div>
+                    </div>
+                </div>
+                </div>
+            </div>
+
+            <div id="panel-people" class="panel-content">
+                <div class="panel-header">👥 People in Class <span id="studentCount">(0)</span></div>
+                <div id="studentRosterList"></div>
+            </div>
+
+            <div id="panel-host" class="panel-content">
+                <div class="panel-header">🛡️ Host Controls</div>
+
+                <div id="adminLoginForm">
+                    <div class="control-group">
+                        <label>Admin Key</label>
+                        <input class="panel-input" type="text" id="adminKeyInput" placeholder="Enter Key">
+                        <button class="btn-leave w-full mt-5"
+                            onclick="attemptAdminLogin()">Unlock Host Controls</button>
+                    </div>
+                </div>
+
+                <div id="adminControlsArea" style="display:none;">
+                    <div class="admin-badge">
+                        <span class="material-icons va-middle">verified</span> HOST ACCESS
+                    </div>
+
+                    <div class="control-group">
+                        <label>Microscope Mode</label>
+                        <div class="row-gap-10 mb-5">
+                            <button id="btnModeLive" class="btn-leave active flex-1 btn-border-danger"
+                                onclick="triggerReturnLive()">
+                                <span class="material-icons icon-16">videocam</span> LIVE
+                            </button>
+                            <button id="btnModePhoto" class="btn-leave flex-1 btn-border-success"
+                                onclick="triggerRequestPhoto()">
+                                <span class="material-icons icon-16">image</span> 4K PHOTO
+                            </button>
+                        </div>
+                        <small class="hint-block">
+                            Use <b>4K Photo</b> for large classes (30+ students). <br>
+                            Use <b>Live</b> for small groups (Max 4 students).
+                        </small>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Classroom Management</label>
+                        <div class="checkbox-group">
+                            <label>
+                                <input type="checkbox" id="checkFollowMode" onchange="toggleFollowMode()">
+                                <span class="text-accent">Follow Mode</span>
+                            </label>
+                            <small class="option-hint">Force student view to match
+                                yours.</small>
+
+                            <label class="mt-10">
+                                <input type="checkbox" id="checkBroadcast" onchange="toggleBroadcastMode()">
+                                <span class="text-accent">Broadcast Drawings</span>
+                            </label>
+                            <small class="option-hint">Students see what you
+                                draw.</small>
+
+                            <label class="mt-10">
+                                <input type="checkbox" id="checkLockThemes" onchange="toggleThemesLock()">
+                                <span class="text-accent">Lock Themes</span>
+                            </label>
+                            <small class="option-hint">Students can't change the color theme.</small>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <button class="btn-leave w-full btn-danger"
+                            onclick="adminClearAll()">
+                            <span class="material-icons icon-16 va-middle">delete_forever</span>
+                            Clear ALL Screens
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="panel-settings" class="panel-content">
+                <div class="panel-header">⚙️ Settings</div>
+
+                <div class="control-group">
+                    <label>Colorblind symbols</label>
+                    <label class="switch settings-switch">
+                        <input type="checkbox" class="js-symbols-toggle" onchange="setSymbolsMode(this.checked)">
+                        <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                        <span class="switch-text">Show symbols on drawing colors</span>
+                    </label>
+                    <small class="hint-block">Puts a small picture on each drawing color so they are easy to tell apart. Saved on this device.</small>
+                </div>
+
+                <div class="control-group" id="themeOptions" role="radiogroup" aria-label="Color theme">
+                    <label>Color theme</label>
+                    <button type="button" class="btn-leave w-full mb-5 theme-option" role="radio" aria-checked="true" data-theme-id="objective-blue" onclick="setTheme('objective-blue')">Objective Blue</button>
+                    <button type="button" class="btn-leave w-full mb-5 theme-option" role="radio" aria-checked="false" data-theme-id="micro-pink" onclick="setTheme('micro-pink')">Micro Pink</button>
+                    <button type="button" class="btn-leave w-full theme-option" role="radio" aria-checked="false" data-theme-id="chlorophyll-green" onclick="setTheme('chlorophyll-green')">Chlorophyll Green</button>
+                    <small class="hint-block mt-5" id="themeOptionsHint" style="display:none;">Your teacher has disabled this feature.</small>
+                </div>
+            </div>
+
+            <div id="panel-code" class="panel-content">
+                <div class="panel-header">Developer Tools</div>
+                <p class="hint-text">Coming Soon: Python Overlay Engine</p>
+            </div>
+        </div>
+
+        <div id="sidebarResizer" class="sidebar-resizer" aria-hidden="true"></div>
+
+        <div class="workspace-area">
+            <div class="viewport-window" id="viewportContainer">
+                <div class="transform-container" id="zoomLayer">
+                    <video id="remoteVideo" autoplay playsinline muted></video>
+
+                    <img class="static-photo" id="staticPhoto" style="display:none;">
+
+                    <canvas id="annotationCanvas"></canvas>
+                </div>
+                <div id="viewportMessage" class="viewport-message" role="status" aria-live="polite" hidden>
+                    <span class="material-icons" aria-hidden="true"></span>
+                    <p class="viewport-message-text"></p>
+                </div>
+            </div>
+
+            <div class="toolbar-dock">
+                <button class="tool-btn active" onclick="setTool('move')" id="btnToolMove"
+                    title="Move and Zoom the Image" aria-label="Move and zoom">
+                    <span class="material-icons icon-pan-glyph" aria-hidden="true">pan_tool</span>
+                </button>
+                <div class="toolbar-divider"></div>
+                <button class="tool-btn" onclick="setTool('draw')" id="btnToolDraw" title="Draw with Pen">
+                    <img class="img-h-24" src="assets/Pencil.png" alt="Draw">
+                </button>
+                <button class="tool-btn" onclick="setTool('eraser')" id="btnToolEraser" title="Erase Your Drawings">
+                    <img class="img-h-24" src="assets/Eraser.png" alt="Erase">
+                </button>
+                <button class="tool-btn" onclick="setTool('text')" id="btnToolText" title="Add Text Labels" aria-label="Text">
+                    <span class="material-icons" aria-hidden="true">title</span>
+                </button>
+                <button class="tool-btn" onclick="setTool('count')" id="btnToolCount"
+                    title="Count Objects (Click to Add Numbers)">
+                    <img class="img-h-36" src="assets/ui/icon-counter.png" alt="Count">
+                    <div id="countBadge" class="count-badge" style="display:none;">0</div>
+                </button>
+                <button class="tool-btn tool-btn-undo" onclick="undoLast()" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled></button>
+                <div class="toolbar-divider"></div>
+                <button class="tool-btn" onclick="toggleFreeze()" title="Pause the Video" aria-label="Pause video" id="btnFreeze">
+                    <span class="material-icons" id="iconFreeze" aria-hidden="true">pause</span>
+                </button>
+                <button class="tool-btn" onclick="takeSnapshot()" title="Save Screenshot to Gallery">
+                    <img class="img-h-24" src="assets/ui/icon-snapshot.png" alt="Snapshot">
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="photoModal" class="modal-overlay" onclick="closeModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <img id="modalImage" class="modal-img">
+            <a id="modalDownload" class="btn-leave btn-accent-link"
+                download="snapshot.png">DOWNLOAD PHOTO</a>
+        </div>
+    </div>
+
+    <div id="ev-toasts" aria-live="polite"></div>
+
+    <div id="ev-dialog" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ev-dialog-title" aria-describedby="ev-dialog-text">
+        <div class="modal-content ev-dialog">
+            <h2 id="ev-dialog-title"></h2>
+            <p id="ev-dialog-text"></p>
+            <div class="ev-dialog-actions">
+                <button id="ev-dialog-cancel" class="btn-leave">Cancel</button>
+                <button id="ev-dialog-ok" class="btn-leave">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="undo.js?v=bb0d0198"></script>
+    <script src="text-tool.js?v=5e00fb9d"></script>
+    <script src="script.js?v=aff8c4f5"></script>
+<script src="sw-register.js?v=232c1cde" defer></script>
+<script>window.addEventListener("load",()=>{var p=new URLSearchParams(location.search).get("panel");if(p==="none"){document.getElementById("sidePanel").classList.add("collapsed");}else if(p){setTimeout(()=>togglePanel(p),100);}});</script>
+</body>
+
+</html>

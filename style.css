@@ -1629,3 +1629,60 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     margin: 0;
 }
 #panel-ailab [hidden] { display: none !important; }
+
+/* Host: no install card while a session is live (host.js adds body.in-session) */
+body.in-session .install-card { display: none; }
+
+/* ============================================================
+   Dec 18: phone screens fit the screen with no page scrolling,
+   so EagleVision feels like an app. Panels scroll inside only
+   when their content can't fit.
+   ============================================================ */
+/* The header's 1px border used to make the workspace 1px taller than the screen */
+.top-header { box-sizing: border-box; flex-shrink: 0; }
+/* The logo never sticks out of the join card on narrow phones */
+.join-logo { max-width: 100%; object-fit: contain; }
+
+@media (max-width: 900px) {
+    html, body { height: 100%; overscroll-behavior: none; }
+    .main-layout { padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
+    .top-header { padding-top: env(safe-area-inset-top); height: calc(52px + env(safe-area-inset-top)); }
+    .main-layout { height: calc(100dvh - 52px - env(safe-area-inset-top)); }
+
+    /* Panel opens only as tall as its content, up to just under half the screen */
+    .side-panel { height: auto; max-height: 45vh; max-height: 45dvh; overflow: hidden; flex-shrink: 0; }
+    .side-panel.collapsed { height: 0; max-height: 0; }
+    .panel-content { min-height: 0; padding: 12px 14px; }
+    .panel-header { margin-bottom: 12px; padding-bottom: 8px; font-size: 13px; }
+    .control-group { margin-bottom: 12px; }
+    .control-group label, .label-row { margin-bottom: 8px; }
+    .side-panel .btn-leave.mb-10 { margin-bottom: 8px; }
+
+    /* Theme picker: same bubble and eagle, just shorter so the Drawing panel needs less room */
+    .theme-picker { height: 180px; padding-top: 30px; }
+    .theme-locked-msg { top: 8px; }
+    .theme-mascot { width: 100px; height: 107px; }
+
+    .workspace-area { min-height: 0; }
+}
+
+/* Tool dock: buttons scale with the screen width so the dock never scrolls sideways */
+@media (max-width: 420px) {
+    .toolbar-dock { overflow-x: visible; gap: 2px; padding: 6px 8px; }
+    .tool-btn { width: clamp(30px, calc((100vw - 72px) / 8), 42px); height: clamp(30px, calc((100vw - 72px) / 8), 42px); }
+    .tool-btn img { max-width: 80%; max-height: 80%; object-fit: contain; }
+    .tool-btn.tool-btn-undo,
+    .tool-btn.tool-btn-undo:hover { background-size: contain; }
+}
+
+/* Join page on short or narrow phones: same card, less empty space */
+@media (max-width: 420px) {
+    .landing-card { padding: 30px 24px 34px; }
+}
+@media (max-height: 640px) and (max-width: 900px) {
+    .landing-card { margin-top: 44px; padding-top: 24px; padding-bottom: 26px; }
+    .landing-card .input-group input { height: 52px; margin-bottom: 12px; }
+    .landing-card .input-group input.landing-name-input { height: 48px; }
+    .landing-card .admin-toggle-wrap { margin-top: 16px; }
+    .landing-card .btn-primary { height: 48px; margin-top: 14px; }
+}
