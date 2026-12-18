@@ -187,6 +187,7 @@ async function switchCamera(deviceId) {
     videoEl.srcObject = cameraStream;
   } catch (err) {
     console.warn('Camera switch failed:', err);
+    showSessionError('Could not switch camera: ' + errText(err));
   }
 }
 
@@ -293,14 +294,7 @@ function connectSocket() {
   socket.on('host_error', data => {
     const msg = (data && data.message) ? data.message : 'Session error. Try a new code.';
     console.warn('Host error:', msg);
-    // Surface the error in the status panel so the host sees it
-    const statusBody = document.getElementById('status-body');
-    if (statusBody) {
-      const p = document.createElement('p');
-      p.style.cssText = 'font-size:.85rem;color:var(--host-err-text);margin:0';
-      p.textContent = msg;
-      statusBody.prepend(p);
-    }
+    showSessionError(msg);
   });
 }
 
@@ -317,20 +311,80 @@ function setLiveKitStatus(ok) {
 }
 
 // ── LiveKit ───────────────────────────────────
-async function publishToLiveKit(token, url) {
-  if (!token || !url) { setLiveKitStatus(false); return; }
-  try {
-    livekitRoom = new LivekitClient.Room();
-    await livekitRoom.connect(url, token);
-    setLiveKitStatus(true);
+// Publishes the framed canvas feed. A dropped connection that LiveKit can't
+// resume on its own (e.g. wifi to cellular) gets a fresh token from the server
+// and publishes again.
+let lkRetryTimer = null;
+let lkRetries    = 0;
 
-    const videoTrack = await LivekitClient.createLocalVideoTrack({ mediaStreamTrack: canvasStream.getVideoTracks()[0] });
-    await livekitRoom.localParticipant.publishTrack(videoTrack);
+async function publishToLiveKit(token, url) {
+  clearTimeout(lkRetryTimer);
+  if (!token || !url) {
+    setLiveKitStatus(false);
+    showSessionError("The video server didn't answer. Students can't see the camera. Try ending and starting the session again.", true);
+    return;
+  }
+  // Leave any older video connection first, so the same host never shows up twice
+  const old = livekitRoom;
+  livekitRoom = null;
+  if (old) { try { await old.disconnect(); } catch (e) { /* already gone */ } }
+
+  const room = new LivekitClient.Room();
+  livekitRoom = room;
+  room.on(LivekitClient.RoomEvent.Reconnecting, () => { if (livekitRoom === room) setLiveKitStatus(false); });
+  room.on(LivekitClient.RoomEvent.Reconnected, () => {
+    if (livekitRoom !== room) return;
+    setLiveKitStatus(true);
+    ensurePublished(room).catch(err => showSessionError('Camera feed stopped after reconnecting: ' + errText(err)));
+  });
+  room.on(LivekitClient.RoomEvent.Disconnected, () => {
+    if (livekitRoom !== room) return; // replaced or ended on purpose
+    setLiveKitStatus(false);
+    requestNewVideoToken();
+  });
+
+  try {
+    await room.connect(url, token);
+    if (livekitRoom !== room) return;
+    await ensurePublished(room);
+    lkRetries = 0;
+    setLiveKitStatus(true);
   } catch (err) {
+    if (livekitRoom !== room) return;
     setLiveKitStatus(false);
     console.warn('LiveKit error:', err);
+    showSessionError("Students can't see the camera: " + errText(err), lkRetries === 0);
+    requestNewVideoToken();
   }
 }
+
+// Publish the canvas track (what the host sees in the frame) unless it's already published
+async function ensurePublished(room) {
+  const track = canvasStream && canvasStream.getVideoTracks()[0];
+  if (!track || track.readyState === 'ended') throw new Error('the camera feed is not running');
+  const already = Array.from(room.localParticipant.videoTracks.values())
+    .some(pub => pub.track && pub.track.mediaStreamTrack === track);
+  if (already) return;
+  await room.localParticipant.publishTrack(track, { source: LivekitClient.Track.Source.Camera, name: 'microscope' });
+}
+
+// Ask the server for a new video token (it answers with host_registered), a few times at most
+function requestNewVideoToken() {
+  clearTimeout(lkRetryTimer);
+  if (lkRetries >= 5) {
+    showSessionError("Lost the video connection and couldn't get it back. Try ending and starting the session again.", true);
+    return;
+  }
+  lkRetries++;
+  lkRetryTimer = setTimeout(() => {
+    if (socket && socket.connected) {
+      socket.emit('register_host', { room: sessionCode, key: adminKey, password: hostPassword, hostSecret });
+    }
+    // If the socket is down, its own reconnect re-registers and brings a new token
+  }, 2000 * lkRetries);
+}
+
+function errText(err) { return (err && (err.message || err.name)) ? (err.message || err.name) : String(err); }
 
 // ── Framing: pan (drag) + zoom (pinch / wheel) ─
 // The crop is ALWAYS applied (defaulting to the full centered square) so
@@ -590,13 +644,27 @@ function toggleFullscreen() {
 function endSession() {
   if (!confirm('End the session for all students?')) return;
   if (socket) { socket.emit('end_session', { code: sessionCode, adminKey }); socket.disconnect(); }
-  if (livekitRoom) livekitRoom.disconnect();
+  clearTimeout(lkRetryTimer);
+  if (livekitRoom) { const r = livekitRoom; livekitRoom = null; r.disconnect(); }
   if (animFrameId) cancelAnimationFrame(animFrameId);
   if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
   window.location.href = '/';
 }
 
 // ── Utility ───────────────────────────────────
+// Errors during a session go at the top of the Status panel, where the host sees them
+// loud: also pop up, for problems that stop students seeing the camera (the panel may be closed on a phone)
+function showSessionError(msg, loud) {
+  const statusBody = document.getElementById('status-body');
+  if (loud || !statusBody) alert(msg);
+  if (!statusBody) return;
+  const p = document.createElement('p');
+  p.style.cssText = 'font-size:.85rem;color:var(--host-err-text);margin:0 0 6px';
+  p.setAttribute('role', 'alert');
+  p.textContent = msg;
+  statusBody.prepend(p);
+}
+
 function showSetupError(msg) {
   const el = document.getElementById('setup-error');
   el.textContent = msg;
