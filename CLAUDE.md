@@ -76,6 +76,10 @@ this repo is public and it happened once already (passwords were live in
 - No API keys, passwords, or tokens in this repo, ever — not even as
   "demo" values in the README. It's public.
 - Real access passwords live only in the backend's `.env` on the backend server (never in this repo).
+- Only load third-party scripts from our own `js/` folder (livekit-client, socket.io are vendored).
+- Images received over the socket must pass `isSafeImageUrl()` (data:image only) before use.
+- host.js sends the host password and the server's `hostSecret` with `register_host`; the backend
+  refuses hosting without them (see the backend's CLAUDE.md "Security rules").
 
 ## Gotchas learned the hard way
 
@@ -139,8 +143,8 @@ computed-style diff over all elements, not just screenshots.
 - `_headers` (Netlify/Cloudflare syntax) has **no effect on GitHub Pages**;
   Pages serves `max-age=600`. Don't rely on it for no-cache guarantees.
 - `workspace.html` loads `opencv.js` (~10 MB) from docs.opencv.org on every
-  visit and `livekit-client` from jsDelivr with no SRI hash. Consider
-  lazy-loading opencv only when the feature is used, and self-hosting/SRI.
+  visit with no SRI hash. Consider lazy-loading it only when the feature is used,
+  and self-hosting it. (`livekit-client` is self-hosted in `js/` since Dec 2026.)
 - Only 2 `@media` blocks in `style.css` and 7 in `landing.css`; no
   `prefers-reduced-motion`. Mobile/accessibility coverage is thin — the
   overhaul spec must include a contrast/a11y pass.

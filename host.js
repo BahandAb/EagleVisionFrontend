@@ -9,6 +9,8 @@ let cameraStream      = null;
 let canvasStream      = null;
 let sessionCode       = '';
 let adminKey          = '';
+let hostPassword      = ''; // host access password; the server checks it again when hosting starts
+let hostSecret        = ''; // from the server, lets this host reconnect to its own session
 let roster            = [];          // [{id, name}]
 let animFrameId       = null;
 
@@ -57,6 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await res.json();
       if (data.success) {
+        hostPassword = password;
         document.getElementById('gate-screen').style.display = 'none';
         document.getElementById('setup-screen').style.display = 'flex';
         sessionCode = generateCode();
@@ -252,13 +255,13 @@ function connectSocket() {
 
   socket.on('connect', () => {
     setSocketStatus(true);
-    socket.emit('register_host', { room: sessionCode, key: adminKey });
+    socket.emit('register_host', { room: sessionCode, key: adminKey, password: hostPassword, hostSecret });
   });
 
   socket.on('disconnect', () => setSocketStatus(false));
 
   socket.on('host_registered', data => {
-    console.log('Host registered:', data);
+    if (data && data.host_secret) hostSecret = data.host_secret;
     publishToLiveKit(data.token, data.livekit_url);
   });
 

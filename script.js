@@ -364,7 +364,9 @@ function resizeCanvas() {
 }
 function clearAnnotations() { history = []; undoReset(); redrawCanvas(); }
 function toggleAnnotationVisibility() { annotationsHidden = !annotationsHidden; canvas.style.opacity = annotationsHidden ? '0' : '1'; canvas.style.pointerEvents = annotationsHidden ? 'none' : 'auto'; }
-function addToGallery(url) { const d = document.createElement('div'); d.style.cssText = `height: 100px; background-image: url('${url}'); background-size: cover; background-position: center; border-radius: 6px; border: 1px solid var(--gray-44); cursor: pointer;`; d.onclick = () => { document.getElementById('modalImage').src = url; document.getElementById('modalDownload').href = url; document.getElementById('photoModal').style.display = 'flex'; }; document.getElementById('galleryGrid').prepend(d); }
+// Only show pictures sent as data: URLs; anything else (javascript:, remote links) is dropped.
+function isSafeImageUrl(url) { return typeof url === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url); }
+function addToGallery(url) { if (!isSafeImageUrl(url)) return; const d = document.createElement('div'); d.style.cssText = `height: 100px; background-image: url('${url}'); background-size: cover; background-position: center; border-radius: 6px; border: 1px solid var(--gray-44); cursor: pointer;`; d.onclick = () => { document.getElementById('modalImage').src = url; document.getElementById('modalDownload').href = url; document.getElementById('photoModal').style.display = 'flex'; }; document.getElementById('galleryGrid').prepend(d); }
 
 // --- DEMO SESSIONS (codes 000-009) ---
 // Offline demo for showing EagleVision without a microscope or a live backend:
@@ -426,7 +428,7 @@ function startConnection() {
     socket.on("sync_view_command", (data) => { scale = data.scale; panX = data.panX * viewport.offsetWidth; panY = data.panY * viewport.offsetHeight; clampPan(); updateTransform(); });
     socket.on("receive_broadcast_stroke", (stroke) => { applyRemoteStroke(stroke); });
     socket.on("receive_clear_command", () => { clearAnnotations(); });
-    socket.on("receive_broadcast_image", (imgData) => { enterPhotoMode(imgData); alert("Instructor switched to Photo Mode"); });
+    socket.on("receive_broadcast_image", (imgData) => { if (!isSafeImageUrl(imgData)) return; enterPhotoMode(imgData); alert("Instructor switched to Photo Mode"); });
     socket.on("return_to_live", () => { enterLiveMode(); alert("Instructor switched to Live Mode"); });
 
     // NEW: Listen for the Video Ticket (LiveKit)

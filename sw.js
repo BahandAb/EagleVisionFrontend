@@ -30,6 +30,7 @@ const STATIC_ASSETS = [
   '/host.js',
   '/img_processor.js',
   '/js/socket.io.min.js',
+  '/js/livekit-client.umd.js',
   '/assets/EagleVisionLogo.png',
   '/assets/EagleAILogo.png'
 ];
