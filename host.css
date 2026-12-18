@@ -47,8 +47,8 @@ body { background: var(--bg-dark); color: var(--text); font-family: var(--font-u
 .code-row { display: flex; align-items: stretch; gap: .6rem; }
 #session-code-display {
   flex: 1; padding: .6rem .8rem;
-  background: var(--bg-code); color: var(--white);
-  border-radius: 6px;
+  background: var(--join-input); color: var(--white);
+  border: 1px solid var(--join-card-border); border-radius: 8px;
   font-size: 1.5rem; font-weight: 300; letter-spacing: 3px; text-align: center;
 }
 #btn-regen {
@@ -197,6 +197,7 @@ select.ctrl-btn,
   flex: 1; min-width: 0; min-height: 0;
   display: flex; align-items: center; justify-content: center;
   background: var(--bg-dark); position: relative; overflow: hidden;
+  padding: 20px; box-sizing: border-box;
 }
 #host-canvas { max-width: 100%; max-height: 100%; display: block; aspect-ratio: 1/1; width: auto; height: auto; touch-action: none; }
 /* Framing mode: the canvas IS the crop — drag/pinch happens directly on
@@ -221,7 +222,7 @@ select.ctrl-btn,
   /* Video on top, then the open panel, then the tab bar, all in normal flow
      (a position:fixed bar can end up under Android Chrome's own toolbar) */
   #main-layout { flex-direction: column; }
-  #workspace { order: 1; flex: 1; touch-action: none; }
+  #workspace { order: 1; flex: 1; touch-action: none; padding: 10px; }
 
   #activity-bar {
     order: 3;
