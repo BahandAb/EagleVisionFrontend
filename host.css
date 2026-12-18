@@ -205,9 +205,9 @@ select.ctrl-btn,
 #workspace.framing-mode #host-canvas { outline: 3px solid var(--accent); outline-offset: -3px; cursor: grab; }
 #workspace.framing-mode #host-canvas:active { cursor: grabbing; }
 
-/* ── Live state pill (top-left of the video, visible on phones too) ── */
+/* ── Live state pill (bottom-left of the video, visible on phones too) ── */
 .live-pill {
-  position: absolute; top: 14px; left: 14px; z-index: 5;
+  position: absolute; bottom: 14px; left: 14px; z-index: 5;
   display: inline-flex; align-items: center; gap: 8px;
   padding: 6px 12px; border-radius: 999px;
   background: var(--bg-topbar); border: 1px solid var(--join-card-border);
@@ -338,7 +338,7 @@ select.ctrl-btn,
   .panel-close-btn { display: block; }
   .ctrl-btn { font-size: 12px; }
   #host-toasts { top: 60px; }
-  .live-pill { top: 16px; left: 16px; font-size: 12px; }
+  .live-pill { bottom: 16px; left: 16px; font-size: 12px; }
 
   #gate-screen, #setup-screen { padding: 1.5rem .75rem 1rem; justify-content: flex-start; }
   #gate-screen h1, #setup-screen h1 { font-size: 1.35rem; }
