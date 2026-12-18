@@ -1663,7 +1663,11 @@ body.in-session .install-card { display: none; }
     .theme-locked-msg { top: 8px; }
     .theme-mascot { width: 100px; height: 107px; }
 
-    .workspace-area { min-height: 0; }
+    /* Video square: as big as fits above the tool dock, and always square
+       (it used to turn into a wide letterbox on short screens) */
+    .workspace-area { min-height: 0; container-type: size; }
+    .viewport-window { flex: 0 0 auto; width: min(100cqw, 100cqh - 76px); }
+    .tag-live { white-space: nowrap; }
 }
 
 /* Tool dock: buttons scale with the screen width so the dock never scrolls sideways */
