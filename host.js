@@ -87,6 +87,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-regen').addEventListener('click', regenerateCode);
   document.getElementById('btn-start').addEventListener('click', startSession);
   document.getElementById('btn-end').addEventListener('click', endSession);
+  document.getElementById('end-cancel').addEventListener('click', closeEndDialog);
+  document.getElementById('end-confirm').addEventListener('click', confirmEndSession);
+  document.getElementById('end-dialog').addEventListener('click', e => { if (e.target.id === 'end-dialog') closeEndDialog(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeEndDialog(); });
+  document.addEventListener('visibilitychange', onVisibilityChange);
   document.getElementById('camera-select').addEventListener('change', onCameraChange);
   document.getElementById('resolution-select').addEventListener('change', onResolutionChange);
 
@@ -128,6 +133,9 @@ function regenerateCode() {
 
 // ── Camera helpers ────────────────────────────
 async function populateCameras() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return showSetupError("This browser can't use the camera here. Open eaglevision.dev/host in Chrome or Safari.");
+  }
   try {
     // Ask for the back camera first: phones then hand over their main rear camera,
     // and the permission prompt is for the camera the host will actually use.
@@ -163,7 +171,7 @@ async function populateCameras() {
 
     await startPreview();
   } catch (err) {
-    showSetupError('Camera access denied: ' + err.message);
+    showSetupError(cameraErrorText(err));
   }
 }
 
@@ -205,8 +213,10 @@ async function startPreview() {
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
     videoEl.srcObject = cameraStream;
+    watchCamera(cameraStream);
+    hideSetupError();
   } catch (err) {
-    showSetupError('Could not open camera: ' + err.message);
+    showSetupError(cameraErrorText(err));
   }
 }
 
@@ -223,10 +233,56 @@ async function switchCamera(deviceId) {
       audio: false
     });
     videoEl.srcObject = cameraStream;
+    watchCamera(cameraStream);
+    setFeed(true);
   } catch (err) {
     console.warn('Camera switch failed:', err);
-    showSessionError('Could not switch camera: ' + errText(err));
+    setFeed(false);
+    toast(cameraErrorText(err), { kind: 'error', key: 'camera', action: { label: 'Try again', fn: () => restartCamera() } });
   }
+}
+
+// The camera can stop on its own: the phone locks, another app takes it, or it's unplugged.
+// (Our own track.stop() calls don't fire "ended".)
+function watchCamera(stream) {
+  const track = stream && stream.getVideoTracks()[0];
+  if (!track) return;
+  track.addEventListener('ended', () => {
+    if (!cameraStream || cameraStream.getVideoTracks()[0] !== track) return; // replaced on purpose
+    if (document.getElementById('session-screen').style.display !== 'flex') {
+      showSetupError('The camera stopped. Pick a camera from the list to turn it back on.');
+      return;
+    }
+    setFeed(false);
+    if (document.visibilityState === 'visible') restartCamera();
+  });
+}
+
+async function restartCamera() {
+  const deviceId = document.getElementById('session-camera-select').value
+                || document.getElementById('camera-select').value;
+  toast('The camera stopped. Turning it back on…', { kind: 'warn', key: 'camera' });
+  await switchCamera(deviceId);
+  if (cameraLive()) toast('The camera is back on.', { kind: 'info', key: 'camera' });
+}
+
+function cameraLive() {
+  const t = cameraStream && cameraStream.getVideoTracks()[0];
+  return !!t && t.readyState === 'live';
+}
+
+// Plain words for camera errors: what went wrong and what to do
+function cameraErrorText(err) {
+  const name = err && err.name;
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return "Camera access is blocked. Allow the camera for eaglevision.dev in your browser's site settings, then reload this page.";
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'No camera was found on this device.';
+  if (name === 'OverconstrainedError') return "That camera isn't available any more. Pick another one from the camera list.";
+  if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+    return 'The camera is busy. Close other apps or tabs that use it (camera app, video calls), then try again.';
+  }
+  return "The camera didn't start (" + errText(err) + ').';
 }
 
 function getResolution() {
@@ -241,7 +297,8 @@ async function startSession() {
   sessionCode = code;
   adminKey    = document.getElementById('admin-key-input').value.trim();
 
-  if (!cameraStream) return showSetupError('No camera stream available.');
+  if (!cameraLive()) return showSetupError('The camera is off. Pick a camera from the list, then start again.');
+  hideSetupError();
 
   // Feed Quality options are square (e.g. 720x720) to match the square
   // viewport students see it in — w and h are always equal here.
@@ -255,6 +312,8 @@ async function startSession() {
   document.getElementById('hdr-code').textContent = sessionCode;
 
   startRenderLoop();
+  renderLiveState();
+  requestWakeLock();
   connectSocket();
 }
 
@@ -289,19 +348,54 @@ function startRenderLoop() {
 }
 
 // ── Socket.IO ─────────────────────────────────
+let socketEverConnected = false;
+let socketDownTimer     = null;
+let socketErrors        = 0;
+let endingSession       = false;
+
 function connectSocket() {
   socket = io(BACKEND, { transports: ['websocket'] });
 
   socket.on('connect', () => {
-    setSocketStatus(true);
+    clearTimeout(socketDownTimer);
+    if (socketEverConnected && live.socket !== 'ok') toast('Back in touch with the server.', { kind: 'info', key: 'socket' });
+    else clearToast('socket');
+    socketEverConnected = true;
+    socketErrors = 0;
+    live.socket = 'ok';
+    renderLiveState();
+    // Also runs after a reconnect: the server needs to know this page is the host again.
+    // That reply does NOT restart a video connection that's still working (see host_registered).
     socket.emit('register_host', { room: sessionCode, key: adminKey, password: hostPassword, hostSecret });
   });
 
-  socket.on('disconnect', () => setSocketStatus(false));
+  socket.on('disconnect', reason => {
+    if (endingSession) return;
+    live.socket = 'wait';
+    renderLiveState();
+    // Short blips are normal on phones; only say something if it lasts
+    clearTimeout(socketDownTimer);
+    socketDownTimer = setTimeout(() => {
+      if (live.socket === 'ok') return;
+      toast("Lost touch with the server. The video may still reach students, but the roster and buttons won't work until it reconnects. It keeps trying by itself.",
+        { kind: 'warn', key: 'socket' });
+    }, 6000);
+    console.warn('Socket disconnected:', reason);
+  });
 
   socket.on('host_registered', data => {
     if (data && data.host_secret) hostSecret = data.host_secret;
-    publishToLiveKit(data.token, data.livekit_url);
+    clearToast('host-error');
+    if (lkYielded) return; // another host page took the video over; wait for the host to tap Reconnect
+    // After a server reconnect the video connection is usually still fine. Leave it alone
+    // (restarting it is what used to cause the false "students can't see" warnings).
+    if (livekitRoom && livekitRoom.state !== 'disconnected') {
+      if (livekitRoom.state === 'connected') {
+        ensurePublished(livekitRoom).then(() => setFeed(true)).catch(err => feedProblem(err));
+      }
+      return;
+    }
+    publishToLiveKit(data && data.token, data && data.livekit_url);
   });
 
   socket.on('roster_update', data => {
@@ -314,12 +408,20 @@ function connectSocket() {
     const viewersText = `${roster.length} viewer${roster.length !== 1 ? 's' : ''}`;
     document.getElementById('hdr-viewers-count').textContent = roster.length;
     document.getElementById('hdr-viewers').setAttribute('aria-label', viewersText);
+    live.joined = roster.length;
+    renderLiveState();
     renderRoster();
   });
 
   socket.on('connect_error', err => {
-    setSocketStatus(false);
+    live.socket = 'wait';
+    renderLiveState();
+    socketErrors++;
     console.warn('Socket error:', err.message);
+    if (!socketEverConnected && socketErrors === 3) {
+      toast("Can't reach the EagleVision server. Check the phone's internet connection. It keeps trying by itself.",
+        { kind: 'error', key: 'socket' });
+    }
   });
 
   // "Request Photo": the server asks the room for a photo; the host answers with the
@@ -329,39 +431,105 @@ function connectSocket() {
     let img = canvasEl.toDataURL('image/jpeg', 0.75);
     if (img.length > 900000) img = canvasEl.toDataURL('image/jpeg', 0.5); // server message size limit is ~1 MB
     socket.emit('admin_broadcast_image', { room: sessionCode, image: img });
+    toast('Photo sent. Students now see it in Photo Mode.', { kind: 'info', key: 'cmd' });
   });
 
   socket.on('host_error', data => {
-    const msg = (data && data.message) ? data.message : 'Session error. Try a new code.';
+    const msg = (data && data.message) ? data.message : '';
     console.warn('Host error:', msg);
-    showSessionError(msg);
+    if (!(livekitRoom && livekitRoom.state === 'connected')) { live.video = 'bad'; renderLiveState(); }
+    toast(hostErrorText(msg), { kind: 'error', key: 'host-error' });
   });
 }
 
-function setSocketStatus(ok) {
-  const badge = document.getElementById('badge-socket');
-  badge.textContent = ok ? 'Socket ✓' : 'Socket ✗';
-  badge.className   = `badge badge-socket${ok ? '' : ' err'}`;
+// What the server's refusal means and what to do about it
+function hostErrorText(msg) {
+  if (msg === 'Invalid session code') return "The server didn't accept this session code. End the session and start a new one.";
+  if (msg === 'Host password required') return 'The server asked for the host password again. Reload this page and sign in again.';
+  if (msg === 'This session code is already in use') return `Code ${sessionCode} is already being hosted somewhere else. End this session and start again with a new code.`;
+  return msg ? `The server refused to start the session: ${msg}` : 'The server refused to start the session. End it and try again with a new code.';
 }
 
-function setLiveKitStatus(ok) {
-  const badge = document.getElementById('badge-lk');
-  badge.textContent = ok ? 'LiveKit ✓' : 'LiveKit ✗';
-  badge.className   = `badge badge-lk${ok ? '' : ' err'}`;
+// ── Live state ────────────────────────────────
+// One place that knows what students can actually see. The pill on the video, the Status
+// panel and the desktop badges all come from it, so they never disagree.
+const live = {
+  socket:   'wait',  // ok | wait
+  video:    'wait',  // ok | wait | reconnecting | bad
+  feed:     false,   // canvas track published to the video server
+  watching: 0,       // students connected to the video
+  joined:   0        // students in the roster
+};
+
+function setFeed(on) { live.feed = !!on; renderLiveState(); }
+
+function renderLiveState() {
+  const isLive = live.video === 'ok' && live.feed && cameraLive();
+
+  // Pill on the video
+  const pill = document.getElementById('live-pill');
+  const pillText = document.getElementById('live-pill-text');
+  if (pill && pillText) {
+    let cls = 'is-wait', text = 'Connecting…';
+    if (isLive) { cls = 'is-ok'; text = `Live · ${live.watching} watching`; }
+    else if (live.video === 'bad') { cls = 'is-bad'; text = 'Not live'; }
+    else if (live.video === 'ok' && !cameraLive()) { cls = 'is-bad'; text = 'Camera stopped'; }
+    else if (live.video === 'reconnecting') { text = 'Reconnecting video…'; }
+    pill.className = `live-pill ${cls}`;
+    pillText.textContent = text;
+  }
+
+  // Status panel rows
+  setRow('st-socket', live.socket === 'ok' ? 'ok' : 'wait',
+    live.socket === 'ok' ? 'Connected' : (socketEverConnected ? 'Reconnecting…' : 'Connecting…'));
+  const videoText = { ok: 'Connected', wait: 'Connecting…', reconnecting: 'Reconnecting…', bad: 'Not connected' }[live.video];
+  setRow('st-video', live.video === 'reconnecting' ? 'wait' : live.video, videoText);
+  if (isLive) setRow('st-feed', 'ok', 'Sending to students');
+  else if (!cameraLive()) setRow('st-feed', 'bad', 'Camera stopped');
+  else if (live.video === 'bad') setRow('st-feed', 'bad', 'Not sending');
+  else setRow('st-feed', 'wait', live.feed ? 'Paused' : 'Not sent yet');
+  const watchText = live.joined > live.watching ? `${live.watching} of ${live.joined} joined` : String(live.watching);
+  setRow('st-watch', live.watching > 0 ? 'ok' : 'idle', watchText);
+
+  // Desktop badges
+  const bs = document.getElementById('badge-socket');
+  if (bs) {
+    bs.textContent = live.socket === 'ok' ? 'Server ✓' : 'Server: reconnecting';
+    bs.className = `badge badge-socket${live.socket === 'ok' ? '' : ' err'}`;
+  }
+  const bl = document.getElementById('badge-lk');
+  if (bl) {
+    bl.textContent = isLive ? 'Video ✓' : (live.video === 'bad' ? 'Video ✗' : 'Video: connecting');
+    bl.className = `badge badge-lk${isLive ? '' : ' err'}`;
+  }
+}
+
+function setRow(id, state, text) {
+  const row = document.getElementById(id);
+  if (!row) return;
+  row.className = `status-row is-${state}`;
+  row.querySelector('.st-val').textContent = text;
 }
 
 // ── LiveKit ───────────────────────────────────
-// Publishes the framed canvas feed. A dropped connection that LiveKit can't
-// resume on its own (e.g. wifi to cellular) gets a fresh token from the server
-// and publishes again.
-let lkRetryTimer = null;
-let lkRetries    = 0;
+// Publishes the framed canvas feed. LiveKit resumes short drops by itself; a connection
+// it can't resume (e.g. wifi to cellular) gets a fresh token from the server and
+// publishes again. Retries show as "Reconnecting video…"; an error only appears once
+// the retries have run out, with a Retry button.
+let lkRetryTimer   = null;
+let lkRetries      = 0;
+let lkLastError    = '';
+let lkWasLive      = false;   // to say "video is back" after a real outage
+let lkYielded      = false;   // another host page took over this session's video
+const LK_MAX_RETRIES = 5;
 
 async function publishToLiveKit(token, url) {
   clearTimeout(lkRetryTimer);
   if (!token || !url) {
-    setLiveKitStatus(false);
-    showSessionError("The video server didn't answer. Students can't see the camera. Try ending and starting the session again.", true);
+    lkLastError = "the server didn't send video connection details";
+    live.video = 'reconnecting';
+    renderLiveState();
+    requestNewVideoToken();
     return;
   }
   // Leave any older video connection first, so the same host never shows up twice
@@ -371,15 +539,39 @@ async function publishToLiveKit(token, url) {
 
   const room = new LivekitClient.Room();
   livekitRoom = room;
-  room.on(LivekitClient.RoomEvent.Reconnecting, () => { if (livekitRoom === room) setLiveKitStatus(false); });
+  if (live.video !== 'reconnecting') live.video = 'wait';
+  renderLiveState();
+
+  const countViewers = () => { if (livekitRoom === room) { live.watching = room.participants.size; renderLiveState(); } };
+  room.on(LivekitClient.RoomEvent.ParticipantConnected, countViewers);
+  room.on(LivekitClient.RoomEvent.ParticipantDisconnected, countViewers);
+  room.on(LivekitClient.RoomEvent.Reconnecting, () => {
+    if (livekitRoom !== room) return;
+    live.video = 'reconnecting';
+    renderLiveState();
+  });
   room.on(LivekitClient.RoomEvent.Reconnected, () => {
     if (livekitRoom !== room) return;
-    setLiveKitStatus(true);
-    ensurePublished(room).catch(err => showSessionError('Camera feed stopped after reconnecting: ' + errText(err)));
+    live.video = 'ok';
+    countViewers();
+    ensurePublished(room).then(() => setFeed(true)).catch(err => feedProblem(err));
   });
-  room.on(LivekitClient.RoomEvent.Disconnected, () => {
+  room.on(LivekitClient.RoomEvent.Disconnected, reason => {
     if (livekitRoom !== room) return; // replaced or ended on purpose
-    setLiveKitStatus(false);
+    live.watching = 0;
+    live.feed = false;
+    if (reason === LivekitClient.DisconnectReason.DUPLICATE_IDENTITY) {
+      // Another host page joined the same video room and took over. Don't fight it
+      // (retrying here makes the two pages knock each other off in a loop).
+      lkYielded = true;
+      live.video = 'bad';
+      renderLiveState();
+      toast('This session was opened on another device or tab, so this page stopped sending video. Close the other host page, then tap Reconnect.',
+        { kind: 'error', key: 'video', action: { label: 'Reconnect', fn: retryVideoNow } });
+      return;
+    }
+    live.video = 'reconnecting';
+    renderLiveState();
     requestNewVideoToken();
   });
 
@@ -387,13 +579,20 @@ async function publishToLiveKit(token, url) {
     await room.connect(url, token);
     if (livekitRoom !== room) return;
     await ensurePublished(room);
+    if (lkWasLive && lkRetries > 0) toast('Video is back. Students can see the camera again.', { kind: 'info', key: 'video' });
+    else clearToast('video');
     lkRetries = 0;
-    setLiveKitStatus(true);
+    lkWasLive = true;
+    live.video = 'ok';
+    live.feed = true;
+    live.watching = room.participants.size;
+    renderLiveState();
   } catch (err) {
     if (livekitRoom !== room) return;
-    setLiveKitStatus(false);
     console.warn('LiveKit error:', err);
-    showSessionError("Students can't see the camera: " + errText(err), lkRetries === 0);
+    lkLastError = errText(err);
+    live.video = 'reconnecting';
+    renderLiveState();
     requestNewVideoToken();
   }
 }
@@ -402,17 +601,33 @@ async function publishToLiveKit(token, url) {
 async function ensurePublished(room) {
   const track = canvasStream && canvasStream.getVideoTracks()[0];
   if (!track || track.readyState === 'ended') throw new Error('the camera feed is not running');
-  const already = Array.from(room.localParticipant.videoTracks.values())
-    .some(pub => pub.track && pub.track.mediaStreamTrack === track);
-  if (already) return;
+  if (isPublished(room)) return;
   await room.localParticipant.publishTrack(track, { source: LivekitClient.Track.Source.Camera, name: 'microscope' });
+}
+
+function isPublished(room) {
+  const track = canvasStream && canvasStream.getVideoTracks()[0];
+  return !!track && Array.from(room.localParticipant.videoTracks.values())
+    .some(pub => pub.track && pub.track.mediaStreamTrack === track);
+}
+
+// Connected to the video server but the feed couldn't be sent
+function feedProblem(err) {
+  console.warn('Publish error:', err);
+  setFeed(false);
+  toast("Connected to the video server, but the camera feed couldn't be sent (" + errText(err) + '). Tap Retry. If it keeps failing, end the session and start again.',
+    { kind: 'error', key: 'video', action: { label: 'Retry', fn: retryVideoNow } });
 }
 
 // Ask the server for a new video token (it answers with host_registered), a few times at most
 function requestNewVideoToken() {
   clearTimeout(lkRetryTimer);
-  if (lkRetries >= 5) {
-    showSessionError("Lost the video connection and couldn't get it back. Try ending and starting the session again.", true);
+  if (lkRetries >= LK_MAX_RETRIES) {
+    live.video = 'bad';
+    renderLiveState();
+    toast("Students can't see the camera: the video connection failed " + LK_MAX_RETRIES + ' times'
+      + (lkLastError ? ` (${lkLastError})` : '') + ". Check the phone's internet, then tap Retry.",
+      { kind: 'error', key: 'video', action: { label: 'Retry', fn: retryVideoNow } });
     return;
   }
   lkRetries++;
@@ -424,7 +639,50 @@ function requestNewVideoToken() {
   }, 2000 * lkRetries);
 }
 
+function retryVideoNow() {
+  clearTimeout(lkRetryTimer);
+  lkYielded = false;
+  clearToast('video');
+  lkRetries = 0;
+  if (!cameraLive()) { restartCamera(); }
+  if (livekitRoom && livekitRoom.state === 'connected') {
+    ensurePublished(livekitRoom).then(() => setFeed(true)).catch(err => feedProblem(err));
+    return;
+  }
+  if (livekitRoom) { const r = livekitRoom; livekitRoom = null; r.disconnect(); }
+  live.video = 'reconnecting';
+  renderLiveState();
+  if (socket && socket.connected) {
+    socket.emit('register_host', { room: sessionCode, key: adminKey, password: hostPassword, hostSecret });
+  } else {
+    toast('Waiting for the server connection. The video reconnects as soon as it is back.', { kind: 'warn', key: 'video' });
+  }
+}
+
 function errText(err) { return (err && (err.message || err.name)) ? (err.message || err.name) : String(err); }
+
+// ── Phone: keep the screen on, recover after the page was in the background ──
+let wakeLock = null;
+let hiddenAt = 0;
+
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  } catch (e) { /* not allowed (battery saver etc.); nothing to do */ }
+}
+
+function onVisibilityChange() {
+  if (document.getElementById('session-screen').style.display !== 'flex' || endingSession) return;
+  if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+  requestWakeLock();
+  if (!cameraLive()) { restartCamera(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 3000) {
+    toast("This page was in the background, so students saw a frozen picture. It's live again.", { kind: 'info', key: 'bg' });
+  }
+  hiddenAt = 0;
+}
 
 // ── Framing: pan (drag) + zoom (pinch / wheel) ─
 // The crop is ALWAYS applied (defaulting to the full centered square) so
@@ -619,7 +877,7 @@ function renderRoster() {
     kick.className = 'btn-kick';
     kick.textContent = 'KICK';
     kick.setAttribute('aria-label', `Remove ${student.name || 'student'}`);
-    kick.addEventListener('click', () => kickUser(student.id));
+    kick.addEventListener('click', () => kickUser(student.id, student.name));
 
     const div = document.createElement('div');
     div.className = 'roster-item';
@@ -631,81 +889,176 @@ function renderRoster() {
 }
 
 // ── Admin commands ────────────────────────────
-function kickUser(studentId) {
-  if (!socket) return;
-  socket.emit('kick_student', { room: sessionCode, key: adminKey, target_sid: studentId });
+// Each button says whether it worked; if the server connection is down it says so
+// instead of silently doing nothing.
+function sendAdmin(event, payload, doneMsg) {
+  if (!socket || !socket.connected) {
+    toast("Not connected to the server right now, so that didn't go through. Wait for it to reconnect, then try again.", { kind: 'warn', key: 'cmd' });
+    return false;
+  }
+  socket.emit(event, payload);
+  if (doneMsg) toast(doneMsg, { kind: 'info', key: 'cmd' });
+  return true;
+}
+
+function kickUser(studentId, name) {
+  sendAdmin('kick_student', { room: sessionCode, key: adminKey, target_sid: studentId },
+    `Removed ${name || 'the student'} from the session.`);
 }
 
 function triggerReturnLive() {
-  if (!socket) return;
-  socket.emit('admin_return_live', { room: sessionCode, key: adminKey });
+  sendAdmin('admin_return_live', { room: sessionCode, key: adminKey }, 'Students are back on the live feed.');
 }
 
 function triggerRequestPhoto() {
-  if (!socket) return;
-  socket.emit('admin_trigger_photo', { room: sessionCode, key: adminKey });
+  // The confirmation comes when the photo is actually sent (request_photo handler)
+  sendAdmin('admin_trigger_photo', { room: sessionCode, key: adminKey });
 }
 
 function setFollowMode() {
-  if (!socket) return;
-  socket.emit('host_command', { code: sessionCode, adminKey, command: 'set_mode', mode: 'follow' });
+  sendAdmin('host_command', { code: sessionCode, adminKey, command: 'set_mode', mode: 'follow' }, 'Switched students to Follow Mode.');
 }
 
 function setBroadcastMode() {
-  if (!socket) return;
-  socket.emit('host_command', { code: sessionCode, adminKey, command: 'set_mode', mode: 'broadcast' });
+  sendAdmin('host_command', { code: sessionCode, adminKey, command: 'set_mode', mode: 'broadcast' }, 'Switched students to Broadcast Mode.');
 }
 
 function clearAllScreens() {
-  if (!socket) return;
-  socket.emit('admin_clear_all', { room: sessionCode, key: adminKey });
+  sendAdmin('admin_clear_all', { room: sessionCode, key: adminKey }, "Cleared every student's screen.");
 }
 
 function sendInstruction() {
-  const text = document.getElementById('instruction-input').value.trim();
-  if (!text || !socket) return;
-  socket.emit('broadcast_instruction', { room: sessionCode, key: adminKey, message: text });
-  document.getElementById('instruction-input').value = '';
+  const input = document.getElementById('instruction-input');
+  const text = input.value.trim();
+  if (!text) { input.focus(); return; }
+  if (sendAdmin('broadcast_instruction', { room: sessionCode, key: adminKey, message: text }, 'Instruction sent to students.')) {
+    input.value = '';
+  }
 }
 
 // ── Fullscreen ────────────────────────────────
 function toggleFullscreen() {
   const ws = document.getElementById('workspace');
   if (!document.fullscreenElement) {
-    ws.requestFullscreen().catch(err => console.warn('Fullscreen error:', err));
+    if (!ws.requestFullscreen) {
+      toast("This browser doesn't support fullscreen for the video. On iPhone, turn the phone sideways for a bigger view.", { kind: 'info', key: 'fs' });
+      return;
+    }
+    ws.requestFullscreen().catch(err => {
+      console.warn('Fullscreen error:', err);
+      toast("Fullscreen didn't open in this browser.", { kind: 'info', key: 'fs' });
+    });
   } else {
     document.exitFullscreen();
   }
 }
 
 // ── End session ───────────────────────────────
+let endReturnFocus = null;
+
 function endSession() {
-  if (!confirm('End the session for all students?')) return;
+  const dlg = document.getElementById('end-dialog');
+  endReturnFocus = document.activeElement;
+  dlg.classList.add('open');
+  document.getElementById('end-cancel').focus();
+}
+
+function closeEndDialog() {
+  const dlg = document.getElementById('end-dialog');
+  if (!dlg.classList.contains('open')) return;
+  dlg.classList.remove('open');
+  if (endReturnFocus && endReturnFocus.focus) endReturnFocus.focus();
+}
+
+function confirmEndSession() {
+  endingSession = true;
   if (socket) { socket.emit('end_session', { code: sessionCode, adminKey }); socket.disconnect(); }
   clearTimeout(lkRetryTimer);
+  clearTimeout(socketDownTimer);
   if (livekitRoom) { const r = livekitRoom; livekitRoom = null; r.disconnect(); }
   if (animFrameId) cancelAnimationFrame(animFrameId);
   if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   window.location.href = '/';
 }
 
-// ── Utility ───────────────────────────────────
-// Errors during a session go at the top of the Status panel, where the host sees them
-// loud: also pop up, for problems that stop students seeing the camera (the panel may be closed on a phone)
-function showSessionError(msg, loud) {
-  const statusBody = document.getElementById('status-body');
-  if (loud || !statusBody) alert(msg);
-  if (!statusBody) return;
-  const p = document.createElement('p');
-  p.className = 'host-error';
-  p.setAttribute('role', 'alert');
-  p.textContent = msg;
-  statusBody.prepend(p);
+// ── Messages ──────────────────────────────────
+// In-page messages instead of browser pop-ups. info goes away by itself, warn after a
+// while, error stays until closed. A key replaces the older message about the same thing.
+// Warnings and errors are also listed in the Status panel with the time.
+const TOAST_ICONS = { info: 'info', warn: 'warning', error: 'error' };
+
+function toast(msg, opts = {}) {
+  const kind = opts.kind || 'info';
+  const box = document.getElementById('host-toasts');
+  if (!box) return;
+  if (opts.key) clearToast(opts.key);
+
+  const el = document.createElement('div');
+  el.className = `host-toast is-${kind}`;
+  el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  if (opts.key) el.dataset.key = opts.key;
+
+  const icon = document.createElement('span');
+  icon.className = 'material-icons';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = TOAST_ICONS[kind] || 'info';
+
+  const body = document.createElement('div');
+  body.className = 'toast-text';
+  body.textContent = msg;
+  if (opts.action) {
+    const btn = document.createElement('button');
+    btn.className = 'toast-action';
+    btn.textContent = opts.action.label;
+    btn.addEventListener('click', () => { el.remove(); opts.action.fn(); });
+    body.appendChild(btn);
+  }
+
+  const close = document.createElement('button');
+  close.className = 'toast-close';
+  close.setAttribute('aria-label', 'Close message');
+  close.innerHTML = '<span class="material-icons" aria-hidden="true">close</span>';
+  close.addEventListener('click', () => el.remove());
+
+  el.append(icon, body, close);
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstElementChild.remove();
+
+  const ms = kind === 'info' ? 4000 : kind === 'warn' ? 9000 : 0;
+  if (ms) setTimeout(() => el.remove(), ms);
+  if (kind !== 'info') logMessage(msg, kind);
 }
+
+function clearToast(key) {
+  document.querySelectorAll('#host-toasts .host-toast').forEach(t => { if (t.dataset.key === key) t.remove(); });
+}
+
+function logMessage(msg, kind) {
+  const log = document.getElementById('st-log');
+  if (!log) return;
+  const empty = log.querySelector('.host-hint');
+  if (empty) empty.remove();
+  const p = document.createElement('p');
+  p.className = `log-item is-${kind}`;
+  const time = document.createElement('span');
+  time.className = 'log-time';
+  time.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  p.append(time, document.createTextNode(msg));
+  log.prepend(p);
+  while (log.children.length > 20) log.lastElementChild.remove();
+}
+
+// Kept for older callers
+function showSessionError(msg) { toast(msg, { kind: 'error' }); }
 
 function showSetupError(msg) {
   const el = document.getElementById('setup-error');
   el.textContent = msg;
   el.style.display = 'block';
-  setTimeout(() => { el.style.display = 'none'; }, 5000);
+}
+
+function hideSetupError() {
+  const el = document.getElementById('setup-error');
+  if (el) el.style.display = 'none';
 }

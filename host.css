@@ -205,6 +205,96 @@ select.ctrl-btn,
 #workspace.framing-mode #host-canvas { outline: 3px solid var(--accent); outline-offset: -3px; cursor: grab; }
 #workspace.framing-mode #host-canvas:active { cursor: grabbing; }
 
+/* ── Live state pill (top-left of the video, visible on phones too) ── */
+.live-pill {
+  position: absolute; top: 14px; left: 14px; z-index: 5;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--bg-topbar); border: 1px solid var(--join-card-border);
+  color: var(--white); font-size: 13px; font-weight: 600; letter-spacing: .5px;
+  pointer-events: none; max-width: calc(100% - 28px);
+}
+.live-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--accent); }
+.live-pill.is-ok .live-dot { background: var(--success); }
+.live-pill.is-wait .live-dot { background: var(--accent); animation: host-pulse 1.2s ease-in-out infinite; }
+.live-pill.is-bad { color: var(--danger-on-dark); }
+.live-pill.is-bad .live-dot { background: var(--danger); }
+@keyframes host-pulse { 50% { opacity: .3; } }
+
+/* ── Status panel: one row per part of the connection ── */
+.status-list { display: flex; flex-direction: column; gap: 8px; }
+.status-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 8px; background: var(--bg-code);
+  font-size: 14px;
+}
+.st-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--gray-88); }
+.st-name { color: var(--panel-label); font-weight: 600; flex: 1; min-width: 0; }
+.st-val { color: var(--hint-on-panel); text-align: right; }
+.status-row.is-ok .st-dot { background: var(--success); }
+.status-row.is-ok .st-val { color: var(--success-on-panel); }
+.status-row.is-wait .st-dot { background: var(--accent); }
+.status-row.is-wait .st-val { color: var(--accent-on-panel); }
+.status-row.is-bad .st-dot { background: var(--danger); }
+.status-row.is-bad .st-val { color: var(--danger-on-panel); }
+.status-log { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+.log-item { margin: 0; font-size: 13px; color: var(--panel-text-secondary); overflow-wrap: anywhere; }
+.log-item.is-error { color: var(--danger-on-panel); }
+.log-item.is-warn { color: var(--accent-on-panel); }
+.log-time { color: var(--hint-on-panel); margin-right: 6px; }
+
+/* ── In-page messages (instead of browser pop-ups) ── */
+#host-toasts {
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+  width: min(92vw, 420px); z-index: 200;
+  display: flex; flex-direction: column; gap: 8px;
+  pointer-events: none;
+}
+.host-toast {
+  pointer-events: auto;
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px; border-radius: 10px;
+  background: var(--join-card); border: 1px solid var(--join-card-border);
+  border-left: 4px solid var(--select-toolcol);
+  color: var(--white); font-size: 14px; line-height: 1.4;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  animation: host-toast-in .2s ease-out;
+}
+.host-toast > .material-icons { font-size: 20px; color: var(--select-toolcol); flex-shrink: 0; }
+.host-toast.is-warn { border-left-color: var(--accent); }
+.host-toast.is-warn > .material-icons { color: var(--accent); }
+.host-toast.is-error { border-left-color: var(--danger-on-dark); }
+.host-toast.is-error > .material-icons { color: var(--danger-on-dark); }
+.toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toast-action {
+  margin-top: 8px; display: block;
+  min-height: 32px; padding: 4px 12px;
+  border: 1px solid var(--border-control); border-radius: 4px;
+  background: transparent; color: var(--white);
+  font-family: inherit; font-size: 12px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+  cursor: pointer;
+}
+.toast-close {
+  background: none; border: none; padding: 0; margin: -2px -2px 0 0;
+  color: var(--join-text-muted); cursor: pointer; flex-shrink: 0;
+  min-width: 28px; min-height: 28px;
+}
+.toast-close .material-icons { font-size: 20px; display: block; }
+@keyframes host-toast-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .host-toast { animation: none; }
+  .live-pill.is-wait .live-dot { animation: none; }
+}
+
+/* ── End session dialog (student modal look) ── */
+#end-dialog.open { display: flex; }
+.host-dialog { width: min(90vw, 360px); box-sizing: border-box; color: var(--white); }
+.host-dialog h2 { margin: 0; font-size: 18px; }
+.host-dialog p { margin: 0; font-size: 14px; color: var(--hint-on-panel); }
+.host-dialog-actions { display: flex; gap: 10px; }
+.host-dialog-actions .ctrl-btn { flex: 1; }
+.ctrl-btn.ctrl-danger { border-color: var(--danger-on-panel); color: var(--danger-on-panel); }
+
 /* Not used any more: the phone panel sits above the tab bar instead of over the video */
 #panel-backdrop { display: none !important; }
 
@@ -247,6 +337,8 @@ select.ctrl-btn,
   .panel-body { padding: 14px; }
   .panel-close-btn { display: block; }
   .ctrl-btn { font-size: 12px; }
+  #host-toasts { top: 60px; }
+  .live-pill { top: 16px; left: 16px; font-size: 12px; }
 
   #gate-screen, #setup-screen { padding: 1.5rem .75rem 1rem; justify-content: flex-start; }
   #gate-screen h1, #setup-screen h1 { font-size: 1.35rem; }
@@ -263,5 +355,8 @@ select.ctrl-btn,
   .ctrl-btn:hover,
   #btn-regen:hover { border-color: var(--danger-neutral); color: var(--danger-neutral); }
   select.ctrl-btn:hover { border-color: var(--gray-66); color: var(--white); }
+  .ctrl-btn.ctrl-danger:hover { background: var(--danger); border-color: var(--danger); color: var(--white); }
+  .toast-action:hover { background: rgba(255, 255, 255, 0.1); }
+  .toast-close:hover { color: var(--white); }
   #btn-start:hover, .ctrl-btn.btn-gate:hover { opacity: .85; color: var(--mk-btn-text); }
 }
