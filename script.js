@@ -296,7 +296,8 @@ function setColor(token, el) { drawColor = cssVar(token); document.querySelector
 function setThickness(t, el) { drawThickness = t; document.querySelectorAll('.thickness-btn').forEach(e => e.classList.remove('active')); el.classList.add('active'); }
 
 // --- MATH ---
-function getLocalPos(e) { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) / rect.width * WORLD, y: (cy - rect.top) / rect.height * WORLD }; }
+function getLocalPos(e) { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; // Same scale on both axes (the box is not always square, e.g. on phones), so marks land under the finger
+    return { x: (cx - rect.left) / rect.width * WORLD, y: (cy - rect.top) / rect.width * WORLD }; }
 function clampPan() {
     const cW = viewport.offsetWidth; const cH = viewport.offsetHeight;
     const contentW = cW * scale; const contentH = cH * scale;
