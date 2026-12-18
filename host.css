@@ -1,92 +1,108 @@
-/* Host page styles (moved out of host.html in Phase 2). Colors come from tokens.css. */
+/* Host page styles. Colors come from tokens.css.
+   Dec 2026: restyled to match the student workspace (same top bar, rail, side panel,
+   buttons and roster), so hosts and students see one app. */
 
 /* ── Base ── */
-body { background: var(--host-bg); color: var(--text); font-family: var(--font-ui); margin: 0; overflow-y: auto; }
+body { background: var(--bg-dark); color: var(--text); font-family: var(--font-ui); margin: 0; overflow-y: auto; }
 
-/* ── Setup screen ── */
+/* ── Access gate + setup screen (same card look as the student join page) ── */
+#gate-screen,
 #setup-screen {
   min-height: 100vh;
   min-height: 100dvh;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 1.5rem 1rem; gap: 1.25rem;
+  box-sizing: border-box;
 }
-#setup-screen h1 { font-size: 1.6rem; margin: 0; text-align: center; }
+#gate-screen h1,
+#setup-screen h1 { font-size: 1.6rem; margin: 0; text-align: center; color: var(--white); }
+#gate-screen h1 .join-logo { height: 52px; }
+#gate-screen p { font-size: .9rem; color: var(--text-secondary); margin: 0; text-align: center; }
 .setup-card {
-  background: var(--host-surface);
-  border: 1px solid var(--host-border);
+  background: var(--join-card);
+  border: 1px solid var(--join-card-border);
   border-radius: 12px;
-  padding: 1.25rem 1.25rem;
+  padding: 1.25rem;
   width: 100%; max-width: 560px;
   display: flex; flex-direction: column; gap: 1rem;
   box-sizing: border-box;
 }
-.setup-card label { font-size: .85rem; color: var(--host-muted); margin-bottom: .25rem; display: block; }
+.setup-card label {
+  display: block; margin-bottom: .4rem;
+  font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px;
+  color: var(--white);
+}
 .setup-card select, .setup-card input {
   width: 100%; padding: .65rem .8rem;
-  background: var(--host-bg); color: var(--text);
-  border: 1px solid var(--host-border); border-radius: 8px;
-  font-size: 1rem; box-sizing: border-box;
+  background: var(--join-input); color: var(--white);
+  border: 1px solid var(--join-card-border); border-radius: 8px;
+  font-size: 1rem; font-family: inherit; box-sizing: border-box;
   -webkit-appearance: none; appearance: none;
 }
+.setup-card input::placeholder { color: var(--join-placeholder); }
 #preview-video {
   width: 100%; border-radius: 8px; background: var(--black);
   aspect-ratio: 16/9; object-fit: cover;
 }
-.code-row { display: flex; align-items: center; gap: .6rem; }
+.code-row { display: flex; align-items: stretch; gap: .6rem; }
 #session-code-display {
   flex: 1; padding: .6rem .8rem;
-  background: var(--host-bg); color: var(--accent);
-  border: 1px solid var(--host-border); border-radius: 8px;
-  font-size: 1.4rem; font-weight: 700; letter-spacing: .15em; text-align: center;
+  background: var(--bg-code); color: var(--white);
+  border-radius: 6px;
+  font-size: 1.5rem; font-weight: 300; letter-spacing: 3px; text-align: center;
 }
 #btn-regen {
-  padding: .55rem 1rem; border-radius: 8px;
-  border: 1px solid var(--host-border);
-  background: transparent; color: var(--host-muted);
-  cursor: pointer; font-size: 1.1rem; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 .9rem; border-radius: 6px;
+  border: 1px solid var(--border-control);
+  background: transparent; color: var(--white);
+  cursor: pointer; flex-shrink: 0;
 }
-#btn-start {
-  padding: .85rem; border-radius: 10px;
-  background: var(--accent); color: var(--host-bg);
-  border: none; font-size: 1rem; font-weight: 700;
+#btn-start,
+.ctrl-btn.btn-gate {
+  padding: .85rem; border-radius: 8px;
+  background: var(--accent); color: var(--mk-btn-text);
+  border: none; font-size: 1rem; font-weight: 700; font-family: inherit;
+  text-transform: uppercase; letter-spacing: 1px; text-align: center;
   cursor: pointer; transition: opacity .2s;
 }
-#btn-start:active { opacity: .75; }
-#setup-error { color: var(--host-err-text); font-size: .9rem; display: none; margin: 0; }
-
-/* ── Access gate ── */
-#gate-screen {
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 1.5rem 1rem; gap: 1.25rem;
+#btn-start:active, .ctrl-btn.btn-gate:active { opacity: .75; }
+#setup-error { color: var(--danger-on-dark); font-size: .9rem; display: none; margin: 0; }
+#gate-error { color: var(--danger-on-dark); font-size: .9rem; display: none; margin: 0; text-align: center; }
+.setup-card.setup-card-narrow { max-width: 380px; gap: .85rem; }
+.host-back-link {
+  align-self: flex-start;
+  display: flex; align-items: center; gap: .35rem;
+  color: var(--text-secondary); text-decoration: none;
+  font-size: .9rem; text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: -.25rem;
 }
-#gate-screen h1 { font-size: 1.6rem; margin: 0; text-align: center; }
-#gate-screen p { font-size: .9rem; color: var(--host-muted); margin: 0; text-align: center; }
-#gate-error { color: var(--host-err-text); font-size: .9rem; display: none; margin: 0; text-align: center; }
-@media (max-width: 640px) {
-  #gate-screen { padding: 1rem .75rem; justify-content: flex-start; padding-top: 2.5rem; }
-  #gate-screen h1 { font-size: 1.35rem; }
-}
+.text-muted-normal { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--join-text-muted); }
+.is-clickable { cursor: pointer; }
 
 /* ── Session screen ── */
 #session-screen { display: none; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
 
-/* Header */
+/* Top bar: same as the student .top-header */
 #session-header {
-  display: flex; align-items: center; gap: .5rem;
-  padding: .5rem .75rem;
-  background: var(--host-surface);
-  border-bottom: 1px solid var(--host-border);
-  flex-shrink: 0;
-  min-height: 48px;
+  height: 60px; flex-shrink: 0; box-sizing: border-box;
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 20px;
+  background: var(--bg-topbar);
+  border-bottom: 1px solid var(--gray-33);
+  z-index: 20;
 }
-#session-header .logo { font-weight: 800; font-size: 1rem; color: var(--accent); white-space: nowrap; }
-#hdr-code {
-  font-weight: 700; font-size: 1rem; letter-spacing: .12em; white-space: nowrap;
-  color: var(--accent);
-  background: rgba(var(--accent-rgb), .08); border: 1px solid rgba(var(--accent-rgb), .2);
-  padding: .2rem .6rem; border-radius: 6px;
+#session-header .header-logo { height: 40px; flex-shrink: 1; min-width: 0; object-fit: contain; object-position: left center; }
+.host-header-right { margin-left: auto; display: flex; align-items: center; gap: 15px; flex-shrink: 0; }
+.host-viewers {
+  display: flex; align-items: center; gap: 4px;
+  color: var(--text-secondary); font-size: 15px; white-space: nowrap;
+}
+.host-viewers .material-icons { font-size: 20px; }
+#hdr-code { white-space: nowrap; }
+#session-header .btn-leave.top-exit {
+  height: 42px; padding: 0 20px; box-sizing: border-box;
+  background: var(--bg-topbar-btn); color: var(--white);
 }
 .badge {
   padding: .2rem .5rem; border-radius: 999px;
@@ -96,99 +112,91 @@ body { background: var(--host-bg); color: var(--text); font-family: var(--font-u
 .badge-socket.err { background: var(--host-err-bg); color: var(--host-err-text); }
 .badge-lk { background: var(--host-info-bg); color: var(--host-info-text); }
 .badge-lk.err { background: var(--host-err-bg); color: var(--host-err-text); }
-#hdr-viewers {
-  margin-left: auto; font-size: .8rem; color: var(--host-muted);
-  white-space: nowrap; flex-shrink: 0;
-}
-#btn-end {
-  padding: .35rem .75rem; border-radius: 8px;
-  background: var(--host-danger-bg); color: var(--host-danger-text);
-  border: none; cursor: pointer; font-size: .8rem; white-space: nowrap;
-  min-height: 34px; flex-shrink: 0;
-}
 
 /* Main layout */
-#main-layout { display: flex; flex: 1; overflow: hidden; position: relative; }
+#main-layout { display: flex; flex: 1; min-height: 0; overflow: hidden; position: relative; }
 
-/* Activity bar — desktop: vertical left column */
+/* Rail: same as the student .activity-bar */
 #activity-bar {
-  width: 52px; background: var(--host-surface);
-  border-right: 1px solid var(--host-border);
+  width: var(--activity-bar-width); flex-shrink: 0;
+  background: var(--bg-rail);
+  border-right: 1px solid var(--gray-33);
   display: flex; flex-direction: column; align-items: center;
-  padding: .5rem 0; gap: .4rem; flex-shrink: 0;
-  z-index: 10;
+  padding-top: 20px; gap: 20px;
+  z-index: 15;
 }
 .ab-btn {
-  width: 40px; height: 40px; border-radius: 8px;
-  border: none; background: transparent;
-  color: var(--host-muted); cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  width: 60px; height: 60px; padding: 0;
+  border: none; border-radius: 8px; background: transparent;
+  color: var(--gray-66); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: .2s;
 }
-.ab-btn svg { flex-shrink: 0; }
-.ab-label { font-size: .6rem; font-weight: 600; letter-spacing: .02em; display: none; }
-.ab-btn:hover, .ab-btn.active { background: var(--host-border); color: var(--text); }
+.ab-btn .material-icons { font-size: 28px; }
+.ab-btn:hover { color: var(--white); background: rgba(255, 255, 255, 0.1); }
+.ab-btn.active { color: var(--accent); background: var(--bg-rail-active); border-left: 3px solid var(--accent); }
+.ab-btn:hover .rail-img, .ab-btn.active .rail-img { opacity: 1; }
 
-/* Side panel — desktop */
+/* Side panel: same as the student .side-panel */
 #side-panel {
-  width: 260px; background: var(--host-surface);
-  border-right: 1px solid var(--host-border);
-  display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
-  transition: transform .25s ease;
+  width: var(--sidebar-width); flex-shrink: 0;
+  background: var(--bg-panel);
+  display: flex; flex-direction: column; overflow: hidden;
 }
-.panel { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+.panel { display: none; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .panel.active { display: flex; }
 .panel-title {
-  padding: .7rem 1rem .6rem; font-size: .8rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .08em;
-  color: var(--host-muted);
-  border-bottom: 1px solid var(--host-border);
+  margin: 20px 20px 0; padding-bottom: 10px;
+  font-size: 14px; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--panel-text-secondary);
+  border-bottom: 1px solid var(--border-divider);
   display: flex; align-items: center; justify-content: space-between;
 }
-.panel-body { padding: .75rem; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; }
+.panel-body { padding: 16px 20px 20px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.panel-close-btn {
+  display: none;
+  background: none; border: none; padding: 0;
+  color: var(--panel-label); cursor: pointer;
+}
+.panel-close-btn .material-icons { font-size: 24px; display: block; }
+.host-hint { font-size: 14px; color: var(--hint-on-panel); margin: 0; }
+.host-error { font-size: 14px; color: var(--danger-on-panel); margin: 0 0 6px; }
 
-/* Roster */
-.roster-item {
-  display: flex; align-items: center; gap: .5rem;
-  padding: .45rem .5rem; border-radius: 6px;
-  background: var(--host-bg);
-}
-.roster-avatar {
-  width: 30px; height: 30px; border-radius: 50%;
-  background: var(--accent); color: var(--host-bg);
-  display: flex; align-items: center; justify-content: center;
-  font-size: .75rem; font-weight: 700; flex-shrink: 0;
-}
-.roster-name { flex: 1; font-size: .85rem; }
-.roster-kick {
-  padding: .25rem .5rem; border-radius: 4px;
-  background: var(--host-err-bg); color: var(--host-err-text);
-  border: none; cursor: pointer; font-size: .8rem; min-height: 30px;
-}
+/* Roster: same as the student roster (dark list, KICK button) */
+#roster-body .roster-list { background: var(--black); border: 1px solid var(--gray-33); border-radius: 6px; padding: 10px; }
+#roster-body .roster-item { gap: 10px; }
+.roster-name { color: var(--gray-dd); font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+#roster-body .btn-kick { min-height: 30px; padding: 4px 10px; font-size: 11px; flex-shrink: 0; }
 
-/* Controls panel */
-.ctrl-group { display: flex; flex-direction: column; gap: .4rem; }
-.ctrl-label { font-size: .75rem; color: var(--host-muted); }
+/* Controls: labels and outlined buttons like the student panel */
+.ctrl-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.ctrl-label {
+  font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px;
+  color: var(--panel-label);
+}
 .ctrl-btn {
-  padding: .55rem .7rem; border-radius: 8px;
-  border: 1px solid var(--host-border);
-  background: transparent; color: var(--text);
-  cursor: pointer; font-size: .85rem; text-align: left;
-  min-height: 40px;
+  min-height: 44px; padding: 10px 16px; box-sizing: border-box;
+  border: 1px solid var(--border-control); border-radius: 4px;
+  background: transparent; color: var(--panel-text-secondary);
+  font-family: inherit; font-size: 14px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 1px; text-align: center;
+  cursor: pointer; transition: all .3s ease;
 }
-.ctrl-btn:active { background: var(--host-border); }
-.ctrl-btn.danger { border-color: var(--host-danger-bg); color: var(--host-err-text); }
-.ctrl-btn.danger:active { background: var(--host-danger-bg); }
+.ctrl-btn:active { background: rgba(255, 255, 255, 0.1); }
+select.ctrl-btn,
 #instruction-input {
-  width: 100%; padding: .55rem .6rem;
-  background: var(--host-bg); color: var(--text);
-  border: 1px solid var(--host-border); border-radius: 8px;
-  font-size: .9rem; box-sizing: border-box; min-height: 40px;
+  width: 100%; min-height: 44px; padding: 8px 10px; box-sizing: border-box;
+  background: var(--gray-11); color: var(--white);
+  border: 1px solid var(--gray-44); border-radius: 4px;
+  font-family: inherit; font-size: 14px; text-align: left;
+  text-transform: none; letter-spacing: 0; font-weight: 400;
 }
 
 /* Workspace */
 #workspace {
-  flex: 1; display: flex; align-items: center; justify-content: center;
-  background: var(--black); position: relative; overflow: hidden;
+  flex: 1; min-width: 0; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-dark); position: relative; overflow: hidden;
 }
 #host-canvas { max-width: 100%; max-height: 100%; display: block; aspect-ratio: 1/1; width: auto; height: auto; touch-action: none; }
 /* Framing mode: the canvas IS the crop — drag/pinch happens directly on
@@ -196,123 +204,63 @@ body { background: var(--host-bg); color: var(--text); font-family: var(--font-u
 #workspace.framing-mode #host-canvas { outline: 3px solid var(--accent); outline-offset: -3px; cursor: grab; }
 #workspace.framing-mode #host-canvas:active { cursor: grabbing; }
 
-/* Panel backdrop (mobile) */
-#panel-backdrop {
-  display: none;
-  position: fixed; inset: 0; background: rgba(0,0,0,.5);
-  z-index: 19;
+/* Not used any more: the phone panel sits above the tab bar instead of over the video */
+#panel-backdrop { display: none !important; }
+
+/* ── Phone layout (same as the student phone layout) ── */
+/* Top bar shrinks at the same width as the student one */
+@media (max-width: 900px) {
+  #session-header { height: 52px; padding: 0 10px; gap: 8px; }
+  #session-header .header-logo { height: 28px; }
+  .host-header-right { gap: 8px; }
 }
 
-/* ── Mobile layout ── */
 @media (max-width: 640px) {
-  /* Header: single tight row — hide logo and status badges */
-  #session-header { padding: .4rem .6rem; gap: .4rem; }
-  #session-header .logo { display: none; }
   #badge-socket, #badge-lk { display: none; }
 
-  /* Stack workspace above the tab bar in normal flow instead of pinning
-     the bar with position:fixed — fixed elements anchor to the raw
-     browser viewport, which on Android Chrome can render underneath
-     the browser's own bottom toolbar / the OS nav bar, making the tab
-     bar visible but untappable. Normal flow stays inside the properly
-     dvh-sized container instead. */
+  /* Video on top, then the open panel, then the tab bar, all in normal flow
+     (a position:fixed bar can end up under Android Chrome's own toolbar) */
   #main-layout { flex-direction: column; }
+  #workspace { order: 1; flex: 1; touch-action: none; }
 
-  #workspace { order: 1; flex: 1; min-height: 0; }
-
-  /* Bottom tab bar */
   #activity-bar {
-    order: 2;
-    position: static;
-    width: 100%; height: 58px; flex-shrink: 0;
-    flex-direction: row; justify-content: space-around;
+    order: 3;
+    width: 100%; height: 54px; flex-shrink: 0;
+    flex-direction: row; justify-content: space-around; align-items: stretch;
     padding: 0; gap: 0;
-    border-right: none; border-top: 1px solid var(--host-border);
-    z-index: 20; background: var(--host-surface);
+    border-right: none; border-top: 1px solid var(--gray-33);
+    background: var(--black);
   }
-  .ab-btn { width: auto; flex: 1; height: 58px; border-radius: 0; }
-  .ab-label { display: block; }
+  .ab-btn { width: auto; height: auto; flex: 1; min-width: 0; border-radius: 0; }
+  .ab-btn .material-icons { font-size: 22px; }
+  .ab-btn.active { border-left: none; border-top: 3px solid var(--accent); }
 
-  /* Side panel → bottom sheet that slides up above the tab bar */
+  /* Panel: closed until a tab is tapped, then takes the bottom 45% like the student panel */
   #side-panel {
-    position: fixed;
-    left: 0; right: 0;
-    bottom: 58px;
-    top: auto;
-    width: 100%;
-    max-height: 52vh;
-    border-right: none;
-    border-top: 1px solid var(--host-border);
-    border-radius: 14px 14px 0 0;
-    transform: translateY(100%);
-    transition: transform .28s cubic-bezier(.32,.72,0,1);
-    z-index: 20;
-    overflow: hidden;
+    order: 2;
+    width: 100%; height: 0;
+    border-top: 0 solid var(--gray-33);
   }
-  #side-panel.open { transform: translateY(0); }
+  #side-panel.open { height: 45vh; height: 45dvh; border-top-width: 1px; }
+  .panel-title { margin: 14px 14px 0; }
+  .panel-body { padding: 14px; }
+  .panel-close-btn { display: block; }
+  .ctrl-btn { font-size: 12px; }
 
-  /* Drag handle on the sheet */
-  #side-panel::before {
-    content: '';
-    display: block;
-    width: 36px; height: 4px;
-    background: var(--host-border);
-    border-radius: 2px;
-    margin: .55rem auto .1rem;
-    flex-shrink: 0;
-  }
-
-  .panel-close-btn { display: block !important; }
-  #panel-backdrop.open { display: block; }
-
-  /* Workspace fills remaining space */
-  #workspace { touch-action: none; }
-
-  /* Setup screen */
-  #setup-screen { padding: 1rem .75rem; justify-content: flex-start; padding-top: 1.5rem; }
-  #setup-screen h1 { font-size: 1.35rem; }
+  #gate-screen, #setup-screen { padding: 1.5rem .75rem 1rem; justify-content: flex-start; }
+  #gate-screen h1, #setup-screen h1 { font-size: 1.35rem; }
+  #gate-screen { padding-top: 2.5rem; }
   .setup-card { padding: 1rem; gap: .85rem; }
 }
 
+@media (max-width: 380px) {
+  .host-viewers { font-size: 13px; }
+  .host-viewers .material-icons { font-size: 18px; }
+}
+
 @media (hover: hover) {
-  .ctrl-btn:hover { background: var(--host-border); }
-  .ctrl-btn.danger:hover { background: var(--host-danger-bg); }
-  #btn-start:hover { opacity: .85; }
-  #btn-regen:hover { color: var(--text); }
+  .ctrl-btn:hover,
+  #btn-regen:hover { border-color: var(--danger-neutral); color: var(--danger-neutral); }
+  select.ctrl-btn:hover { border-color: var(--gray-66); color: var(--white); }
+  #btn-start:hover, .ctrl-btn.btn-gate:hover { opacity: .85; color: var(--mk-btn-text); }
 }
-
-/* Phase 2: former inline styles */
-.panel-close-btn {
-    display: none;
-    background: none;
-    border: none;
-    color: var(--host-muted);
-    font-size: 1.1rem;
-    cursor: pointer;
-    padding: 0 .25rem;
-}
-.host-back-link {
-    align-self: flex-start;
-    display: flex;
-    align-items: center;
-    gap: .35rem;
-    color: var(--host-muted);
-    text-decoration: none;
-    font-size: .9rem;
-    margin-bottom: -.25rem;
-}
-.setup-card.setup-card-narrow { max-width: 380px; gap: .85rem; }
-.ctrl-btn.btn-gate {
-    background: var(--accent);
-    color: var(--host-bg);
-    font-weight: 700;
-    border: none;
-    padding: .85rem;
-    border-radius: 10px;
-    font-size: 1rem;
-    cursor: pointer;
-}
-.host-hint { font-size: .85rem; color: var(--host-muted); }
-.text-muted-normal { font-weight: 400; color: var(--host-muted); }
-.is-clickable { cursor: pointer; }
-

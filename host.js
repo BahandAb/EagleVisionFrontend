@@ -273,7 +273,9 @@ function connectSocket() {
     roster = Object.entries(rosterObj)
       .filter(([id, info]) => id !== socket.id && (!info || info.role !== 'admin'))
       .map(([id, info]) => ({ id, name: (info && info.name) || id }));
-    document.getElementById('hdr-viewers').textContent = `${roster.length} viewer${roster.length !== 1 ? 's' : ''}`;
+    const viewersText = `${roster.length} viewer${roster.length !== 1 ? 's' : ''}`;
+    document.getElementById('hdr-viewers-count').textContent = roster.length;
+    document.getElementById('hdr-viewers').setAttribute('aria-label', viewersText);
     renderRoster();
   });
 
@@ -563,33 +565,31 @@ function closeMobilePanel() {
 function renderRoster() {
   const body = document.getElementById('roster-body');
   if (!roster.length) {
-    body.innerHTML = '<p style="font-size:.85rem;color:var(--host-muted)">No students yet.</p>';
+    body.innerHTML = '<p class="host-hint">No students yet.</p>';
     return;
   }
+  // Same look as the student roster: a dark list with a name and a KICK button per row
   body.innerHTML = '';
+  const list = document.createElement('div');
+  list.className = 'roster-list';
   roster.forEach(student => {
-    const initials = (student.name || '?').slice(0, 2).toUpperCase();
-
-    const avatar = document.createElement('div');
-    avatar.className = 'roster-avatar';
-    avatar.textContent = initials;
-
     const name = document.createElement('span');
     name.className = 'roster-name';
-    name.textContent = student.name || student.id;
+    name.textContent = student.name || student.id;   // typed by students, so text only
 
     const kick = document.createElement('button');
-    kick.className = 'roster-kick';
-    kick.textContent = 'Kick';
+    kick.className = 'btn-kick';
+    kick.textContent = 'KICK';
+    kick.setAttribute('aria-label', `Remove ${student.name || 'student'}`);
     kick.addEventListener('click', () => kickUser(student.id));
 
     const div = document.createElement('div');
     div.className = 'roster-item';
-    div.appendChild(avatar);
     div.appendChild(name);
     div.appendChild(kick);
-    body.appendChild(div);
+    list.appendChild(div);
   });
+  body.appendChild(list);
 }
 
 // ── Admin commands ────────────────────────────
@@ -659,7 +659,7 @@ function showSessionError(msg, loud) {
   if (loud || !statusBody) alert(msg);
   if (!statusBody) return;
   const p = document.createElement('p');
-  p.style.cssText = 'font-size:.85rem;color:var(--host-err-text);margin:0 0 6px';
+  p.className = 'host-error';
   p.setAttribute('role', 'alert');
   p.textContent = msg;
   statusBody.prepend(p);
