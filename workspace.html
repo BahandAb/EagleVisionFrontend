@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="EagleVision">
     <link rel="stylesheet" href="tokens.css?v=81bee42c">
-    <link rel="stylesheet" href="style.css?v=5933f1e4">
+    <link rel="stylesheet" href="style.css?v=1a806f13">
     <link rel="stylesheet" href="themes.css?v=f6b7a437">
     <script>
         /* Apply the saved theme before first paint (no flash). Failures fall back to the default theme. */
@@ -471,9 +471,22 @@
         </div>
     </div>
 
+    <div id="ev-toasts" aria-live="polite"></div>
+
+    <div id="ev-dialog" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ev-dialog-title" aria-describedby="ev-dialog-text">
+        <div class="modal-content ev-dialog">
+            <h2 id="ev-dialog-title"></h2>
+            <p id="ev-dialog-text"></p>
+            <div class="ev-dialog-actions">
+                <button id="ev-dialog-cancel" class="btn-leave">Cancel</button>
+                <button id="ev-dialog-ok" class="btn-leave">OK</button>
+            </div>
+        </div>
+    </div>
+
     <script src="undo.js?v=bb0d0198"></script>
     <script src="text-tool.js?v=5e00fb9d"></script>
-    <script src="script.js?v=373209dd"></script>
+    <script src="script.js?v=63bc4635"></script>
 <script src="sw-register.js?v=ee70dc11" defer></script>
 </body>
 

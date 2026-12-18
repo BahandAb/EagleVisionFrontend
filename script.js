@@ -184,7 +184,7 @@ function leaveSession() {
 // --- SNAPSHOT LOGIC ---
 function takeSnapshot() {
     const snapCanvas = getAdjustedCanvas({ cropToSquare: true });
-    if (!snapCanvas) return alert("No snapshot source available yet.");
+    if (!snapCanvas) return evToast("There's no picture to save yet. Wait for the video to show up.", { kind: 'warn', key: 'snap' });
     const size = snapCanvas.width;
     const sCtx = snapCanvas.getContext('2d');
 
@@ -208,25 +208,38 @@ function takeSnapshot() {
 }
 
 function broadcastLastSnapshot() {
-    if (!latestSnapshotUrl) return alert("No snapshot taken yet!");
-    if (confirm("Broadcast the last taken snapshot to all students?")) {
+    if (!latestSnapshotUrl) return evToast('Take a snapshot first, then send it.', { kind: 'warn', key: 'snap' });
+    evConfirm({ title: 'Send this snapshot?', text: 'Every student switches to Photo Mode and sees your last snapshot.', ok: 'Send' }).then(yes => {
+        if (!yes) return;
         socket.emit('admin_broadcast_image', { room: currentRoomID, image: latestSnapshotUrl });
-    }
+        evToast('Snapshot sent to students.', { key: 'cmd' });
+    });
 }
 
 // --- ADMIN FEATURES ---
 function attemptAdminLogin() {
     const key = document.getElementById("adminKeyInput").value.trim();
-    if (!key) return alert("Enter Admin Key");
+    if (!key) { document.getElementById("adminKeyInput").focus(); return evToast('Type the instructor key first.', { kind: 'warn', key: 'admin' }); }
     currentAdminKey = key;
     socket.emit('admin_login', { room: currentRoomID, key: key });
 }
-function kickUser(sid) { if (confirm("Kick this student?")) socket.emit('kick_student', { room: currentRoomID, key: currentAdminKey, target_sid: sid }); }
-function triggerRequestPhoto() { if (!isAdmin) return; socket.emit('admin_trigger_photo', { room: currentRoomID, key: currentAdminKey }); alert("Requesting High-Res Photo..."); }
+function kickUser(sid) {
+    const who = (latestRoster && latestRoster[sid] && latestRoster[sid].name) || 'this student';
+    evConfirm({ title: `Remove ${who}?`, text: 'They leave the session and can join again with the code.', ok: 'Remove', danger: true }).then(yes => {
+        if (yes) socket.emit('kick_student', { room: currentRoomID, key: currentAdminKey, target_sid: sid });
+    });
+}
+function triggerRequestPhoto() { if (!isAdmin) return; socket.emit('admin_trigger_photo', { room: currentRoomID, key: currentAdminKey }); evToast('Asking the host camera for a photo...', { key: 'cmd' }); }
 function triggerReturnLive() { if (!isAdmin) return; socket.emit('admin_return_live', { room: currentRoomID, key: currentAdminKey }); }
 function toggleFollowMode() { isFollowMode = document.getElementById("checkFollowMode").checked; if (isFollowMode) broadcastViewSync(); }
 function toggleBroadcastMode() { isBroadcastMode = document.getElementById("checkBroadcast").checked; undoUpdateUI(); }
-function adminClearAll() { if (confirm("Erase all screens?")) { socket.emit('admin_clear_all', { room: currentRoomID, key: currentAdminKey }); clearAnnotations(); } }
+function adminClearAll() {
+    evConfirm({ title: "Erase every student's drawings?", text: 'This clears the drawings on all screens and cannot be undone.', ok: 'Erase', danger: true }).then(yes => {
+        if (!yes) return;
+        socket.emit('admin_clear_all', { room: currentRoomID, key: currentAdminKey }); clearAnnotations();
+        evToast('Cleared every screen.', { key: 'cmd' });
+    });
+}
 function broadcastViewSync() {
     if (!isAdmin || !isFollowMode) return;
     const now = Date.now(); if (now - lastSyncTime < 100) return; lastSyncTime = now;
@@ -406,15 +419,14 @@ function startConnection() {
 
     // VALIDATION HANDLER
     socket.on('join_error', (data) => {
-        alert(data.message);
-        window.location.href = "/";
+        endWithMessage("Couldn't join the session", (data && data.message) || 'The server turned down this session code.');
     });
 
     socket.on("connect", () => { socket.emit("join_room", { room: currentRoomID, username: currentUserName }); showWaitingForVideo(); });
-    socket.on("session_ended", () => { alert("Session Ended"); leaveSession(); });
-    socket.on("kicked", () => { alert("You were kicked."); leaveSession(); });
-    socket.on("admin_access_granted", () => { isAdmin = true; alert("Host Access Granted!"); document.getElementById("adminLoginForm").style.display = 'none'; document.getElementById("adminControlsArea").style.display = 'block'; renderRoster(); setThemesLocked(themesLocked); document.getElementById('checkLockThemes').checked = themesLocked; });
-    socket.on("admin_access_denied", () => { sessionStorage.removeItem("eagleAdminKey"); alert("That instructor key wasn't accepted. Check the key, and make sure the session has been started on the host page."); });
+    socket.on("session_ended", () => { endWithMessage('The session has ended', 'Your instructor ended the session.'); });
+    socket.on("kicked", () => { endWithMessage('You were removed from the session', 'Your instructor removed you. You can join again with the session code.'); });
+    socket.on("admin_access_granted", () => { isAdmin = true; evToast('Instructor controls are on.', { key: 'admin' }); document.getElementById("adminLoginForm").style.display = 'none'; document.getElementById("adminControlsArea").style.display = 'block'; renderRoster(); setThemesLocked(themesLocked); document.getElementById('checkLockThemes').checked = themesLocked; });
+    socket.on("admin_access_denied", () => { sessionStorage.removeItem("eagleAdminKey"); evToast("That instructor key wasn't accepted. Check the key, and make sure the session has been started on the host page.", { kind: 'error', key: 'admin' }); });
     socket.on("themes_locked_update", (d) => { setThemesLocked(d && d.locked); });
     let triedSavedKey = false;
     socket.on("roster_update", (r) => {
@@ -424,12 +436,12 @@ function startConnection() {
         const savedKey = sessionStorage.getItem("eagleAdminKey");
         if (savedKey && !triedSavedKey && !isAdmin) { triedSavedKey = true; currentAdminKey = savedKey; socket.emit('admin_login', { room: currentRoomID, key: savedKey }); }
     });
-    socket.on("instruction_received", (d) => { if (d && d.message) alert("Message from your instructor:\n\n" + d.message); });
+    socket.on("instruction_received", (d) => { if (d && d.message) evToast(String(d.message), { kind: 'message', title: 'Message from your instructor' }); });
     socket.on("sync_view_command", (data) => { scale = data.scale; panX = data.panX * viewport.offsetWidth; panY = data.panY * viewport.offsetHeight; clampPan(); updateTransform(); });
     socket.on("receive_broadcast_stroke", (stroke) => { applyRemoteStroke(stroke); });
     socket.on("receive_clear_command", () => { clearAnnotations(); });
-    socket.on("receive_broadcast_image", (imgData) => { if (!isSafeImageUrl(imgData)) return; enterPhotoMode(imgData); alert("Instructor switched to Photo Mode"); });
-    socket.on("return_to_live", () => { enterLiveMode(); alert("Instructor switched to Live Mode"); });
+    socket.on("receive_broadcast_image", (imgData) => { if (!isSafeImageUrl(imgData)) return; enterPhotoMode(imgData); evToast('Your instructor switched to Photo Mode.', { key: 'mode' }); });
+    socket.on("return_to_live", () => { enterLiveMode(); evToast('Your instructor switched back to the live video.', { key: 'mode' }); });
 
     // NEW: Listen for the Video Ticket (LiveKit)
     socket.on("livekit_token", async (data) => {
@@ -602,7 +614,7 @@ function resetEagleSession() {
     clearTimeout(eagleSessionTimeout);
     eagleSessionTimeout = setTimeout(() => {
         lockEagleAI();
-        alert('Session expired. Please re-enter your access code.');
+        evToast('Eagle AI locked after 30 minutes. Enter your access code again.', { kind: 'warn', key: 'eagle' });
     }, EAGLE_SESSION_TIMEOUT_MS);
 }
 
@@ -621,7 +633,7 @@ async function analyzeSpecimen() {
 
     const imageData = captureCurrentFrame();
     if (!imageData) {
-        alert('No image available. Please wait for video feed.');
+        evToast("There's no picture yet. Wait for the video to show up.", { kind: 'warn', key: 'eagle' });
         return;
     }
 
@@ -658,13 +670,13 @@ async function askCustomQuestion() {
 
     const question = document.getElementById('customQuestionInput').value.trim();
     if (!question) {
-        alert('Please enter a question.');
+        evToast('Type a question first.', { kind: 'warn', key: 'eagle' });
         return;
     }
 
     const imageData = captureCurrentFrame();
     if (!imageData) {
-        alert('No image available.');
+        evToast("There's no picture yet. Wait for the video to show up.", { kind: 'warn', key: 'eagle' });
         return;
     }
 
@@ -745,10 +757,10 @@ function copyResults() {
     const responseDiv = document.getElementById('eagle-response');
     const text = responseDiv.innerText;
     navigator.clipboard.writeText(text).then(() => {
-        alert('✓ Copied to clipboard!');
+        evToast('Copied.', { key: 'eagle' });
     }).catch(err => {
         console.error('Copy failed:', err);
-        alert('Failed to copy. Please try again.');
+        evToast("Couldn't copy. Try again.", { kind: 'error', key: 'eagle' });
     });
 }
 
@@ -925,3 +937,74 @@ function syncRangeFill(el) {
 }
 document.addEventListener('input', (e) => { if (e.target && e.target.matches && e.target.matches('input[type=range]')) syncRangeFill(e.target); }, true);
 document.querySelectorAll('input[type=range]').forEach(syncRangeFill);
+
+
+// ── Messages ──────────────────────────────────
+// In-page messages instead of browser pop-ups, same look as the host page.
+// info goes away by itself, warn after a while, error and instructor messages stay until closed.
+// A key replaces the older message about the same thing.
+const EV_TOAST_ICONS = { info: 'info', warn: 'warning', error: 'error', message: 'campaign' };
+function evToast(msg, opts = {}) {
+    const kind = opts.kind || 'info';
+    const box = document.getElementById('ev-toasts');
+    if (!box) return;
+    if (opts.key) box.querySelectorAll('.ev-toast').forEach(t => { if (t.dataset.key === opts.key) t.remove(); });
+    const el = document.createElement('div');
+    el.className = `ev-toast is-${kind}`;
+    el.setAttribute('role', kind === 'error' || kind === 'message' ? 'alert' : 'status');
+    if (opts.key) el.dataset.key = opts.key;
+    const icon = document.createElement('span');
+    icon.className = 'material-icons'; icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = EV_TOAST_ICONS[kind] || 'info';
+    const body = document.createElement('div');
+    body.className = 'ev-toast-text';
+    if (opts.title) { const t = document.createElement('strong'); t.className = 'ev-toast-title'; t.textContent = opts.title; body.appendChild(t); }
+    body.appendChild(document.createTextNode(msg)); // instructor text is shown as text only
+    const close = document.createElement('button');
+    close.className = 'ev-toast-close'; close.setAttribute('aria-label', 'Close message');
+    close.innerHTML = '<span class="material-icons" aria-hidden="true">close</span>';
+    close.addEventListener('click', () => el.remove());
+    el.append(icon, body, close);
+    box.appendChild(el);
+    while (box.children.length > 3) box.firstElementChild.remove();
+    const ms = kind === 'info' ? 4000 : kind === 'warn' ? 8000 : 0;
+    if (ms) setTimeout(() => el.remove(), ms);
+}
+
+// Dialog in place of confirm(); resolves true when the main button is pressed
+function evConfirm({ title, text, ok = 'OK', cancel = 'Cancel', danger = false }) {
+    return new Promise(resolve => {
+        const dlg = document.getElementById('ev-dialog');
+        if (!dlg) return resolve(false);
+        const okBtn = document.getElementById('ev-dialog-ok');
+        const cancelBtn = document.getElementById('ev-dialog-cancel');
+        const back = document.activeElement;
+        document.getElementById('ev-dialog-title').textContent = title;
+        document.getElementById('ev-dialog-text').textContent = text || '';
+        okBtn.textContent = ok;
+        okBtn.classList.toggle('btn-danger', danger);
+        cancelBtn.textContent = cancel;
+        cancelBtn.hidden = cancel === null;
+        const done = (val) => {
+            dlg.classList.remove('open');
+            okBtn.onclick = cancelBtn.onclick = dlg.onclick = null;
+            document.removeEventListener('keydown', onKey);
+            if (back && back.focus) back.focus();
+            resolve(val);
+        };
+        const onKey = (e) => { if (e.key === 'Escape' && cancel !== null) done(false); };
+        okBtn.onclick = () => done(true);
+        cancelBtn.onclick = () => done(false);
+        dlg.onclick = (e) => { if (e.target === dlg && cancel !== null) done(false); };
+        document.addEventListener('keydown', onKey);
+        dlg.classList.add('open');
+        (cancel === null ? okBtn : cancelBtn).focus();
+    });
+}
+
+// The session is over for this student: stop the video, say why, then go home
+function endWithMessage(title, text) {
+    if (livekitRoom) { try { livekitRoom.disconnect(); } catch (e) { /* already gone */ } }
+    if (socket) { try { socket.disconnect(); } catch (e) { /* already gone */ } }
+    evConfirm({ title, text, ok: 'Back to home', cancel: null }).then(() => leaveSession());
+}

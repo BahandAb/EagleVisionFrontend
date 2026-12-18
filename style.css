@@ -684,6 +684,57 @@ input[type=range] {
     object-fit: contain;
 }
 
+/* In-page messages and dialog (replace browser pop-ups; same look as the host page) */
+#ev-toasts {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(92vw, 420px);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+}
+.ev-toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--join-card);
+    border: 1px solid var(--join-card-border);
+    border-left: 4px solid var(--select-toolcol);
+    color: var(--white);
+    font-size: 14px;
+    line-height: 1.4;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    animation: ev-toast-in .2s ease-out;
+}
+.ev-toast > .material-icons { font-size: 20px; color: var(--select-toolcol); flex-shrink: 0; }
+.ev-toast.is-warn, .ev-toast.is-message { border-left-color: var(--accent); }
+.ev-toast.is-warn > .material-icons, .ev-toast.is-message > .material-icons { color: var(--accent); }
+.ev-toast.is-error { border-left-color: var(--danger-on-dark); }
+.ev-toast.is-error > .material-icons { color: var(--danger-on-dark); }
+.ev-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.ev-toast-title { display: block; margin-bottom: 2px; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; color: var(--accent); }
+.ev-toast-close { background: none; border: none; padding: 0; margin: -2px -2px 0 0; color: var(--join-text-muted); cursor: pointer; flex-shrink: 0; min-width: 28px; min-height: 28px; }
+.ev-toast-close .material-icons { font-size: 20px; display: block; }
+@keyframes ev-toast-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .ev-toast { animation: none; } }
+#ev-dialog { z-index: 210; }
+#ev-dialog.open { display: flex; }
+.ev-dialog { width: min(90vw, 360px); box-sizing: border-box; color: var(--white); }
+.ev-dialog h2 { margin: 0; font-size: 18px; }
+.ev-dialog p { margin: 0; font-size: 14px; color: var(--hint-on-panel); }
+.ev-dialog p:empty { display: none; }
+.ev-dialog-actions { display: flex; gap: 10px; }
+.ev-dialog-actions .btn-leave { flex: 1; }
+.ev-dialog-actions .btn-leave[hidden] { display: none; }
+@media (hover: hover) { .ev-toast-close:hover { color: var(--white); } }
+
 /* --- MOBILE / TABLET OVERRIDES --- */
 @media (max-width: 900px) {
     body {
@@ -696,6 +747,8 @@ input[type=range] {
         padding: 0 10px;
         gap: 8px;
     }
+
+    #ev-toasts { top: 60px; }
 
     .header-logo {
         height: 28px;
