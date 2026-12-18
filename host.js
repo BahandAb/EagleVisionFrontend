@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────
-   EagleVision – Host Page  (host.js)
+   EagleVision – Host Page  (host.js)  · Dec 18 messages + live status
    ───────────────────────────────────────────── */
 
 // ── State ────────────────────────────────────

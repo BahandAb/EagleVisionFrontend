@@ -1,6 +1,7 @@
 /* Host page styles. Colors come from tokens.css.
    Dec 2026: restyled to match the student workspace (same top bar, rail, side panel,
-   buttons and roster), so hosts and students see one app. */
+   buttons and roster), so hosts and students see one app.
+   Dec 18: in-page messages, live status pill, End dialog. */
 
 /* ── Base ── */
 body { background: var(--bg-dark); color: var(--text); font-family: var(--font-ui); margin: 0; overflow-y: auto; }
