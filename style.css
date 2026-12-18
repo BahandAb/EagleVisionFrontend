@@ -684,6 +684,8 @@ input[type=range] {
     object-fit: contain;
 }
 
+.activity-icon[hidden] { display: none; }
+
 /* In-page messages and dialog (replace browser pop-ups; same look as the host page) */
 #ev-toasts {
     position: fixed;

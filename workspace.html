@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="EagleVision">
     <link rel="stylesheet" href="tokens.css?v=81bee42c">
-    <link rel="stylesheet" href="style.css?v=1a806f13">
+    <link rel="stylesheet" href="style.css?v=a8b3b930">
     <link rel="stylesheet" href="themes.css?v=f6b7a437">
     <script>
         /* Apply the saved theme before first paint (no flash). Failures fall back to the default theme. */
@@ -71,14 +71,14 @@
             <div class="activity-icon" onclick="togglePanel('people')" title="Roster" role="button" tabindex="0" aria-label="Roster">
                 <img class="rail-img rail-img-wide" src="assets/ui/icon-roster.png" alt="Roster">
             </div>
-            <div class="activity-icon" onclick="togglePanel('host')" title="Host Controls" role="button" tabindex="0" aria-label="Host Controls">
+            <div id="tabHost" class="activity-icon" hidden onclick="togglePanel('host')" title="Host Controls" role="button" tabindex="0" aria-label="Host Controls">
                 <span class="material-icons">shield</span>
             </div>
             <div class="activity-icon" onclick="togglePanel('settings')" title="Settings" role="button" tabindex="0" aria-label="Settings">
                 <span class="material-icons">settings</span>
             </div>
             <div class="flex-1"></div>
-            <div class="activity-icon" onclick="togglePanel('code')" title="Developer Mode" role="button" tabindex="0" aria-label="Developer Mode">
+            <div id="tabDev" class="activity-icon" hidden onclick="togglePanel('code')" title="Developer Mode" role="button" tabindex="0" aria-label="Developer Mode">
                 <span class="material-icons">code</span>
             </div>
         </div>
@@ -486,7 +486,7 @@
 
     <script src="undo.js?v=bb0d0198"></script>
     <script src="text-tool.js?v=5e00fb9d"></script>
-    <script src="script.js?v=63bc4635"></script>
+    <script src="script.js?v=aff8c4f5"></script>
 <script src="sw-register.js?v=ee70dc11" defer></script>
 </body>
 

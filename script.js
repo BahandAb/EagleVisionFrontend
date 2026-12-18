@@ -95,6 +95,10 @@ window.onload = function () {
     canvas.addEventListener('touchend', handleEnd);
     viewport.addEventListener('wheel', handleWheel, { passive: false });
 
+    // Host Controls and Developer Mode are for the instructor: hidden from students. The Host
+    // Controls tab shows for someone who joined as the instructor (so they can retry the key),
+    // and both show once the key is accepted.
+    if (sessionStorage.getItem("eagleAdminKey")) showHostTabs(false);
     const demoImage = getDemoImage(currentRoomID);
     if (demoImage) startDemoSession(demoImage); else startConnection();
     updateTransform();
@@ -246,6 +250,11 @@ function broadcastViewSync() {
     socket.emit('admin_sync_view', { room: currentRoomID, panX: panX / viewport.offsetWidth, panY: panY / viewport.offsetHeight, scale: scale });
 }
 
+function showHostTabs(includeDev) {
+    const h = document.getElementById('tabHost'); if (h) h.hidden = false;
+    const d = document.getElementById('tabDev'); if (d && includeDev) d.hidden = false;
+}
+
 // --- VIEWPORT MESSAGE (no server, waiting for video, video stopped) ---
 let hasLiveVideo = false;
 function showViewportMessage(icon, text) {
@@ -395,7 +404,7 @@ function getDemoImage(code) {
 function startDemoSession(imageUrl) {
     // Inert stand-in so host-only/broadcast code paths that touch `socket` don't throw.
     socket = { id: 'demo', connected: false, emit() {}, on() {}, disconnect() {} };
-    document.getElementById("displaySessionCode").innerText = currentRoomID + " (DEMO)";
+    document.getElementById("displaySessionCode").innerText = currentRoomID; // "DEMO" shows once, in the status tag
     photoEl.onload = () => { resizeCanvas(); photoEl.onload = null; };
     enterPhotoMode(imageUrl);
     statusTag.innerText = "● DEMO";
@@ -425,7 +434,7 @@ function startConnection() {
     socket.on("connect", () => { socket.emit("join_room", { room: currentRoomID, username: currentUserName }); showWaitingForVideo(); });
     socket.on("session_ended", () => { endWithMessage('The session has ended', 'Your instructor ended the session.'); });
     socket.on("kicked", () => { endWithMessage('You were removed from the session', 'Your instructor removed you. You can join again with the session code.'); });
-    socket.on("admin_access_granted", () => { isAdmin = true; evToast('Instructor controls are on.', { key: 'admin' }); document.getElementById("adminLoginForm").style.display = 'none'; document.getElementById("adminControlsArea").style.display = 'block'; renderRoster(); setThemesLocked(themesLocked); document.getElementById('checkLockThemes').checked = themesLocked; });
+    socket.on("admin_access_granted", () => { isAdmin = true; showHostTabs(true); evToast('Instructor controls are on.', { key: 'admin' }); document.getElementById("adminLoginForm").style.display = 'none'; document.getElementById("adminControlsArea").style.display = 'block'; renderRoster(); setThemesLocked(themesLocked); document.getElementById('checkLockThemes').checked = themesLocked; });
     socket.on("admin_access_denied", () => { sessionStorage.removeItem("eagleAdminKey"); evToast("That instructor key wasn't accepted. Check the key, and make sure the session has been started on the host page.", { kind: 'error', key: 'admin' }); });
     socket.on("themes_locked_update", (d) => { setThemesLocked(d && d.locked); });
     let triedSavedKey = false;
