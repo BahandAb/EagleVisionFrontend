@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="EagleVision">
     <link rel="stylesheet" href="tokens.css?v=81bee42c">
-    <link rel="stylesheet" href="style.css?v=a88f111c">
+    <link rel="stylesheet" href="style.css?v=5933f1e4">
     <link rel="stylesheet" href="themes.css?v=f6b7a437">
     <script>
         /* Apply the saved theme before first paint (no flash). Failures fall back to the default theme. */
@@ -199,9 +199,17 @@
             <div id="panel-ailab" class="panel-content">
                 <div class="panel-header row-between">
                     <span class="row-center-8"><img class="img-h-20" src="assets/EagleAILogo.png" alt="Eagle AI"> Eagle AI</span>
-                    <button class="btn-leave btn-compact-xs" onclick="lockEagleAI()">Exit AI</button>
+                    <button class="btn-leave btn-compact-xs" hidden onclick="lockEagleAI()">Exit AI</button>
                 </div>
 
+
+                <!-- Eagle AI is turned off for now. The tool is kept below, hidden, so it can come back later. -->
+                <div class="ai-coming-soon">
+                    <div class="ai-coming-soon-title">Coming soon</div>
+                    <p>Eagle AI will help you ask questions about what you see under the microscope. It isn't available yet.</p>
+                </div>
+
+                <div id="eagle-ai-tool" hidden>
                 <div class="ai-disclaimer">
                     Eagle AI is an assistive tool and may be inaccurate. Always verify results with a qualified expert
                     or official lab guidance before making decisions.
@@ -299,6 +307,7 @@
                         </div>
                         <div id="eagle-response" class="eagle-response"></div>
                     </div>
+                </div>
                 </div>
             </div>
 

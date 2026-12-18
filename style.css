@@ -1555,3 +1555,22 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (max-width: 600px) {
     .install-card { left: 10px; right: 10px; bottom: 10px; max-width: none; }
 }
+
+/* Eagle AI placeholder while the feature is turned off */
+.ai-coming-soon {
+    text-align: center;
+    padding: 24px 12px;
+    color: var(--panel-text-secondary);
+}
+.ai-coming-soon-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--panel-label);
+    margin-bottom: 8px;
+}
+.ai-coming-soon p {
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0;
+}
+#panel-ailab [hidden] { display: none !important; }
