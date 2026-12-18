@@ -42,7 +42,7 @@
             </button>
             
             <div class="mt-10" id="adminInputDiv" style="display:none;">
-                <input class="admin-input" type="password" id="landingAdminKey" placeholder="Admin Key" aria-label="Admin key">
+                <input class="admin-input" type="password" id="landingAdminKey" autocomplete="off" placeholder="Admin Key" aria-label="Admin key">
             </div>
         </div>
 
@@ -79,7 +79,9 @@
         function goToWorkspace() {
             const code = document.getElementById("landingSessionInput").value.trim();
             const name = document.getElementById("landingNameInput").value.trim();
-            const adminKey = document.getElementById("landingAdminKey").value.trim();
+            // Only use the key when the instructor box is open, so a hidden or autofilled field is ignored
+            const instructorOpen = document.getElementById("adminToggle").getAttribute("aria-expanded") === "true";
+            const adminKey = instructorOpen ? document.getElementById("landingAdminKey").value.trim() : "";
             const err = document.getElementById("landingError");
             const joinBtn = document.querySelector('.btn-primary');
 
@@ -104,6 +106,8 @@
             sessionStorage.setItem("eagleUserName", name);
             if(adminKey) {
                 sessionStorage.setItem("eagleAdminKey", adminKey); // Save key for auto-login
+            } else {
+                sessionStorage.removeItem("eagleAdminKey"); // Joining as a student: drop any key from an earlier join in this tab
             }
 
             window.location.href = "/workspace";

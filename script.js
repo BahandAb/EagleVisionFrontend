@@ -414,7 +414,7 @@ function startConnection() {
     socket.on("session_ended", () => { alert("Session Ended"); leaveSession(); });
     socket.on("kicked", () => { alert("You were kicked."); leaveSession(); });
     socket.on("admin_access_granted", () => { isAdmin = true; alert("Host Access Granted!"); document.getElementById("adminLoginForm").style.display = 'none'; document.getElementById("adminControlsArea").style.display = 'block'; renderRoster(); setThemesLocked(themesLocked); document.getElementById('checkLockThemes').checked = themesLocked; });
-    socket.on("admin_access_denied", () => alert("That instructor key wasn't accepted. Check the key, and make sure the session has been started on the host page."));
+    socket.on("admin_access_denied", () => { sessionStorage.removeItem("eagleAdminKey"); alert("That instructor key wasn't accepted. Check the key, and make sure the session has been started on the host page."); });
     socket.on("themes_locked_update", (d) => { setThemesLocked(d && d.locked); });
     let triedSavedKey = false;
     socket.on("roster_update", (r) => {
