@@ -40,8 +40,15 @@ let startPanX = 0, startPanY = 0;
 let lastSyncTime = 0;
 
 // HISTORY STATE
+// Annotations are stored in "world" units: the square viewport is always WORLD x WORLD,
+// whatever its size on screen. That keeps drawings in the same spot when the window or
+// phone is resized or rotated, and lets the host's broadcast drawings land in the same
+// place on every student's screen, whatever their screen size.
+const WORLD = 1000;
 let history = [];
 let currentStroke = null;
+// World units per unzoomed CSS pixel (for sizes that should look the same on any screen).
+function worldPerCssPx() { return WORLD / Math.max(1, viewport.offsetWidth); }
 
 let canvas, ctx, videoEl, photoEl, zoomLayer, viewport, statusTag;
 
@@ -69,6 +76,9 @@ window.onload = function () {
 
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
+    // The side panel animates its width, so the viewport changes size after the window
+    // resize event. Watch the viewport itself so the canvas always matches it.
+    if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(viewport);
 
     initSidebarResize();
     initRailKeyboard();
@@ -216,8 +226,19 @@ function adminClearAll() { if (confirm("Erase all screens?")) { socket.emit('adm
 function broadcastViewSync() {
     if (!isAdmin || !isFollowMode) return;
     const now = Date.now(); if (now - lastSyncTime < 100) return; lastSyncTime = now;
-    socket.emit('admin_sync_view', { room: currentRoomID, panX: panX, panY: panY, scale: scale });
+    socket.emit('admin_sync_view', { room: currentRoomID, panX: panX / viewport.offsetWidth, panY: panY / viewport.offsetHeight, scale: scale });
 }
+
+// --- VIEWPORT MESSAGE (no server, waiting for video, video stopped) ---
+let hasLiveVideo = false;
+function showViewportMessage(icon, text) {
+    const box = document.getElementById('viewportMessage'); if (!box) return;
+    box.querySelector('.material-icons').textContent = icon;
+    box.querySelector('.viewport-message-text').textContent = text;
+    box.hidden = false;
+}
+function hideViewportMessage() { const box = document.getElementById('viewportMessage'); if (box) box.hidden = true; }
+function showWaitingForVideo() { if (!isPhotoMode && !hasLiveVideo) showViewportMessage('hourglass_empty', "Connected. Waiting for the instructor's video..."); }
 
 // --- VIEW MODES ---
 function enterPhotoMode(imageUrl) {
@@ -225,6 +246,7 @@ function enterPhotoMode(imageUrl) {
     videoEl.style.display = 'none';
     photoEl.style.display = 'block';
     photoEl.src = imageUrl;
+    hideViewportMessage();
     statusTag.innerText = "● PHOTO MODE"; statusTag.style.display = "block"; statusTag.style.background = "var(--success)";
     if (isAdmin) { document.getElementById('btnModeLive').classList.remove('active'); document.getElementById('btnModePhoto').classList.add('active'); }
     scale = 1.0; panX = 0; panY = 0; updateTransform(); resizeCanvas();
@@ -235,6 +257,7 @@ function enterLiveMode() {
     videoEl.style.display = 'block';
     statusTag.innerText = "● LIVE (HC)"; statusTag.style.display = "block"; statusTag.style.background = "var(--danger)";
     if (isAdmin) { document.getElementById('btnModePhoto').classList.remove('active'); document.getElementById('btnModeLive').classList.add('active'); }
+    showWaitingForVideo();
 }
 
 function renderRoster() {
@@ -242,10 +265,13 @@ function renderRoster() {
     list.innerHTML = ""; let c = 0;
     for (const [sid, user] of Object.entries(latestRoster)) {
         c++; const isMe = (sid === socket.id);
-        let html = `<span style="color:${isMe ? 'var(--accent)' : 'var(--gray-dd)'}">${user.name}</span>`;
-        if (user.role === 'admin') html += ` <span class="material-icons" style="font-size:14px;color:var(--accent)">verified</span>`;
-        let btn = ""; if (isAdmin && !isMe) btn = `<button class="btn-kick" onclick="kickUser('${sid}')">KICK</button>`;
-        const item = document.createElement("div"); item.className = "roster-item"; item.innerHTML = `<div>${html}</div>${btn}`; list.appendChild(item);
+        // Names are typed by other users, so they go in as text, never as HTML.
+        const wrap = document.createElement("div");
+        const nameEl = document.createElement("span"); nameEl.style.color = isMe ? 'var(--accent)' : 'var(--gray-dd)'; nameEl.textContent = user.name; wrap.appendChild(nameEl);
+        if (user.role === 'admin') { const v = document.createElement("span"); v.className = "material-icons"; v.style.cssText = "font-size:14px;color:var(--accent)"; v.textContent = "verified"; wrap.append(" ", v); }
+        const item = document.createElement("div"); item.className = "roster-item"; item.appendChild(wrap);
+        if (isAdmin && !isMe) { const b = document.createElement("button"); b.className = "btn-kick"; b.textContent = "KICK"; b.addEventListener('click', () => kickUser(sid)); item.appendChild(b); }
+        list.appendChild(item);
     }
     count.innerText = `(${c})`;
 }
@@ -270,7 +296,7 @@ function setColor(token, el) { drawColor = cssVar(token); document.querySelector
 function setThickness(t, el) { drawThickness = t; document.querySelectorAll('.thickness-btn').forEach(e => e.classList.remove('active')); el.classList.add('active'); }
 
 // --- MATH ---
-function getLocalPos(e) { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) / scale, y: (cy - rect.top) / scale }; }
+function getLocalPos(e) { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) / rect.width * WORLD, y: (cy - rect.top) / rect.height * WORLD }; }
 function clampPan() {
     const cW = viewport.offsetWidth; const cH = viewport.offsetHeight;
     const contentW = cW * scale; const contentH = cH * scale;
@@ -287,10 +313,10 @@ function handleStart(e) {
     if (e.touches) { if (e.touches.length > 1) return; e.preventDefault(); }
     const pos = getLocalPos(e);
     if (currentTool === 'move') { isPanning = true; canvas.style.cursor = 'grabbing'; startPanX = (e.touches ? e.touches[0].clientX : e.clientX) - panX; startPanY = (e.touches ? e.touches[0].clientY : e.clientY) - panY; }
-    else if (currentTool === 'draw') { currentStroke = { type: 'stroke', color: drawColor, width: drawThickness, points: [{ x: pos.x, y: pos.y }] }; history.push(currentStroke); undoAdd(currentStroke); redrawCanvas(); }
-    else if (currentTool === 'eraser') { if (eraserMode === 'normal') { currentStroke = { type: 'stroke', color: 'eraser', width: drawThickness * 5, points: [{ x: pos.x, y: pos.y }] }; history.push(currentStroke); undoAdd(currentStroke); redrawCanvas(); } else checkStrokeHit(pos); }
+    else if (currentTool === 'draw') { currentStroke = { type: 'stroke', color: drawColor, width: drawThickness * worldPerCssPx(), points: [{ x: pos.x, y: pos.y }] }; history.push(currentStroke); undoAdd(currentStroke); redrawCanvas(); }
+    else if (currentTool === 'eraser') { if (eraserMode === 'normal') { currentStroke = { type: 'stroke', color: 'eraser', width: drawThickness * 5 * worldPerCssPx(), points: [{ x: pos.x, y: pos.y }] }; history.push(currentStroke); undoAdd(currentStroke); redrawCanvas(); } else checkStrokeHit(pos); }
     else if (currentTool === 'count') {
-        let hitIndex = -1; for (let i = history.length - 1; i >= 0; i--) { if (history[i].type === 'dot') { const dx = history[i].x - pos.x; const dy = history[i].y - pos.y; if (Math.sqrt(dx * dx + dy * dy) < 15 / scale) { hitIndex = i; break; } } }
+        let hitIndex = -1; for (let i = history.length - 1; i >= 0; i--) { if (history[i].type === 'dot') { const dx = history[i].x - pos.x; const dy = history[i].y - pos.y; if (Math.sqrt(dx * dx + dy * dy) < 15 * worldPerCssPx() / scale) { hitIndex = i; break; } } }
         if (hitIndex !== -1) { const gone = history.splice(hitIndex, 1)[0]; undoRemove(gone, hitIndex); } else { const dot = { type: 'dot', x: pos.x, y: pos.y, color: drawColor }; history.push(dot); undoAdd(dot); if (isAdmin && isBroadcastMode) socket.emit('admin_broadcast_stroke', { room: currentRoomID, stroke: dot }); }
         redrawCanvas();
     } else if (currentTool === 'text') {
@@ -305,20 +331,30 @@ function handleMove(e) {
     else if (currentTool === 'eraser') { const pos = getLocalPos(e); if (eraserMode === 'normal' && currentStroke) { currentStroke.points.push({ x: pos.x, y: pos.y }); redrawCanvas(); } else if (eraserMode === 'stroke') checkStrokeHit(pos); }
 }
 function handleEnd() { textToolEnd(); undoEnd(); isPanning = false; if (currentTool === 'move') canvas.style.cursor = 'grab'; if (currentStroke && isAdmin && isBroadcastMode) socket.emit('admin_broadcast_stroke', { room: currentRoomID, stroke: currentStroke }); currentStroke = null; }
-function checkStrokeHit(pos) { const hitRadius = 10 / scale; let didRemove = false; for (let i = history.length - 1; i >= 0; i--) { const item = history[i]; if (item.type === 'stroke' && item.color !== 'eraser') { for (let pt of item.points) { const dx = pt.x - pos.x; const dy = pt.y - pos.y; if (Math.sqrt(dx * dx + dy * dy) < hitRadius) { undoRemove(history.splice(i, 1)[0], i); didRemove = true; break; } } } } if (didRemove) redrawCanvas(); }
+function checkStrokeHit(pos) { const hitRadius = 10 * worldPerCssPx() / scale; let didRemove = false; for (let i = history.length - 1; i >= 0; i--) { const item = history[i]; if (item.type === 'stroke' && item.color !== 'eraser') { for (let pt of item.points) { const dx = pt.x - pos.x; const dy = pt.y - pos.y; if (Math.sqrt(dx * dx + dy * dy) < hitRadius) { undoRemove(history.splice(i, 1)[0], i); didRemove = true; break; } } } } if (didRemove) redrawCanvas(); }
 function handleWheel(e) { e.preventDefault(); const rect = viewport.getBoundingClientRect(); const mouseX = e.clientX - rect.left; const mouseY = e.clientY - rect.top; const worldX = (mouseX - panX) / scale; const worldY = (mouseY - panY) / scale; const dir = e.deltaY > 0 ? -1 : 1; scale = Math.min(Math.max(1.0, scale + (dir * 0.1 * scale)), 5.0); panX = mouseX - worldX * scale; panY = mouseY - worldY * scale; clampPan(); updateTransform(); broadcastViewSync(); }
 
 function redrawCanvas() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height); let dotCount = 0;
+    const k = canvas.width / WORLD; ctx.setTransform(k, 0, 0, k, 0, 0);
+    const px = worldPerCssPx();
     history.forEach(item => {
         if (item.type === 'stroke') { ctx.beginPath(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = item.width; ctx.globalCompositeOperation = (item.color === 'eraser') ? 'destination-out' : 'source-over'; if (item.color !== 'eraser') ctx.strokeStyle = item.color; if (item.points.length > 0) { ctx.moveTo(item.points[0].x, item.points[0].y); for (let i = 1; i < item.points.length; i++) ctx.lineTo(item.points[i].x, item.points[i].y); } ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
-        else if (item.type === 'dot') { dotCount++; ctx.beginPath(); ctx.arc(item.x, item.y, 10, 0, 2 * Math.PI); ctx.fillStyle = item.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "white"; ctx.stroke(); ctx.fillStyle = "black"; ctx.font = "bold 10px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(dotCount, item.x, item.y); }
+        else if (item.type === 'dot') { dotCount++; ctx.beginPath(); ctx.arc(item.x, item.y, 10 * px, 0, 2 * Math.PI); ctx.fillStyle = item.color; ctx.fill(); ctx.lineWidth = 2 * px; ctx.strokeStyle = "white"; ctx.stroke(); ctx.fillStyle = "black"; ctx.font = "bold " + (10 * px) + "px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(dotCount, item.x, item.y); }
         else if (item.type === 'text') { drawTextItem(item); }
     });
     drawTextSelection();
     const badge = document.getElementById('countBadge'); if (badge) { badge.innerText = dotCount; badge.style.display = dotCount > 0 ? 'flex' : 'none'; }
 }
-function resizeCanvas() { canvas.width = viewport.offsetWidth; canvas.height = viewport.offsetHeight; redrawCanvas(); }
+function resizeCanvas() {
+    // Sharp lines on high-density screens: back the canvas with device pixels.
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const w = Math.round(viewport.offsetWidth * dpr), h = Math.round(viewport.offsetHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    redrawCanvas();
+    if (typeof textToolReposition === 'function') textToolReposition();
+}
 function clearAnnotations() { history = []; undoReset(); redrawCanvas(); }
 function toggleAnnotationVisibility() { annotationsHidden = !annotationsHidden; canvas.style.opacity = annotationsHidden ? '0' : '1'; canvas.style.pointerEvents = annotationsHidden ? 'none' : 'auto'; }
 function addToGallery(url) { const d = document.createElement('div'); d.style.cssText = `height: 100px; background-image: url('${url}'); background-size: cover; background-position: center; border-radius: 6px; border: 1px solid var(--gray-44); cursor: pointer;`; d.onclick = () => { document.getElementById('modalImage').src = url; document.getElementById('modalDownload').href = url; document.getElementById('photoModal').style.display = 'flex'; }; document.getElementById('galleryGrid').prepend(d); }
@@ -349,6 +385,15 @@ function startConnection() {
     socket = io(SIGNALING_SERVER_URL, {
         transports: ['polling', 'websocket']
     });
+    showViewportMessage('sync', 'Connecting to the EagleVision server...');
+
+    // Without these, a student facing a down server just saw a blank gray box.
+    socket.on('connect_error', () => {
+        if (!hasLiveVideo && !isPhotoMode) showViewportMessage('cloud_off', "Can't reach the EagleVision server right now. Trying again...");
+    });
+    socket.on('disconnect', () => {
+        if (!hasLiveVideo && !isPhotoMode) showViewportMessage('cloud_off', 'Lost connection to the server. Trying to reconnect...');
+    });
 
     // VALIDATION HANDLER
     socket.on('join_error', (data) => {
@@ -356,14 +401,22 @@ function startConnection() {
         window.location.href = "/";
     });
 
-    socket.on("connect", () => { socket.emit("join_room", { room: currentRoomID, username: currentUserName }); });
+    socket.on("connect", () => { socket.emit("join_room", { room: currentRoomID, username: currentUserName }); showWaitingForVideo(); });
     socket.on("session_ended", () => { alert("Session Ended"); leaveSession(); });
     socket.on("kicked", () => { alert("You were kicked."); leaveSession(); });
     socket.on("admin_access_granted", () => { isAdmin = true; alert("Host Access Granted!"); document.getElementById("adminLoginForm").style.display = 'none'; document.getElementById("adminControlsArea").style.display = 'block'; renderRoster(); setThemesLocked(themesLocked); document.getElementById('checkLockThemes').checked = themesLocked; });
-    socket.on("admin_access_denied", () => alert("Invalid Key"));
+    socket.on("admin_access_denied", () => alert("That instructor key wasn't accepted. Check the key, and make sure the session has been started on the host page."));
     socket.on("themes_locked_update", (d) => { setThemesLocked(d && d.locked); });
-    socket.on("roster_update", (r) => { latestRoster = r; renderRoster(); });
-    socket.on("sync_view_command", (data) => { panX = data.panX; panY = data.panY; scale = data.scale; updateTransform(); });
+    let triedSavedKey = false;
+    socket.on("roster_update", (r) => {
+        latestRoster = r; renderRoster();
+        // "I am the instructor" key from the join page: log in once we're in the room.
+        // (Waiting for the roster makes sure join_room has finished on the server.)
+        const savedKey = sessionStorage.getItem("eagleAdminKey");
+        if (savedKey && !triedSavedKey && !isAdmin) { triedSavedKey = true; currentAdminKey = savedKey; socket.emit('admin_login', { room: currentRoomID, key: savedKey }); }
+    });
+    socket.on("instruction_received", (d) => { if (d && d.message) alert("Message from your instructor:\n\n" + d.message); });
+    socket.on("sync_view_command", (data) => { scale = data.scale; panX = data.panX * viewport.offsetWidth; panY = data.panY * viewport.offsetHeight; clampPan(); updateTransform(); });
     socket.on("receive_broadcast_stroke", (stroke) => { applyRemoteStroke(stroke); });
     socket.on("receive_clear_command", () => { clearAnnotations(); });
     socket.on("receive_broadcast_image", (imgData) => { enterPhotoMode(imgData); alert("Instructor switched to Photo Mode"); });
@@ -396,7 +449,8 @@ function startConnection() {
             if (track.kind === LivekitClient.Track.Kind.Video) {
                 const videoElement = document.getElementById("remoteVideo");
                 track.attach(videoElement);
-                console.log("✅ Video track attached to element");
+                hasLiveVideo = true;
+                if (!isPhotoMode) hideViewportMessage();
                 if (!isPhotoMode) {
                     statusTag.style.display = "block";
                     statusTag.innerText = "● LIVE (HC)";
@@ -406,28 +460,19 @@ function startConnection() {
             }
         });
 
+        livekitRoom.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track) => {
+            if (track.kind !== LivekitClient.Track.Kind.Video) return;
+            hasLiveVideo = false;
+            if (!isPhotoMode) { statusTag.style.display = "none"; showViewportMessage('videocam_off', "The instructor's video stopped. It will show here again when they're back."); }
+        });
+
         // Connect using the ticket
         try {
             await livekitRoom.connect(data.url, data.token);
-            console.log("✅ LiveKit room connected successfully");
-            console.log("Room state:", livekitRoom.state);
-            console.log("Local participant:", livekitRoom.localParticipant.identity);
-            console.log("Remote participants:", livekitRoom.participants.size);
-
-            // Check existing participants and their tracks
-            livekitRoom.remoteParticipants.forEach((participant, identity) => {
-                console.log("Found participant:", identity);
-                console.log("  Video tracks:", participant.videoTracks.size);
-                console.log("  Audio tracks:", participant.audioTracks.size);
-
-                // Try to manually subscribe to video tracks
-                participant.videoTracks.forEach((publication, trackSid) => {
-                    console.log("  Video track SID:", trackSid, "subscribed:", publication.isSubscribed);
-                });
-            });
+            console.log("LiveKit room connected");
         } catch (error) {
-            console.error("❌ LiveKit connection failed:", error);
-            console.error("Error message:", error.message);
+            console.error("LiveKit connection failed:", error);
+            if (!isPhotoMode) showViewportMessage('videocam_off', "Couldn't connect to the video server. Try leaving and joining again.");
         }
     });
 }
@@ -647,14 +692,14 @@ function displayEagleResults(text, analysisType) {
     const resultsDiv = document.getElementById('eagle-results');
     const responseDiv = document.getElementById('eagle-response');
 
-    // Convert markdown-style formatting to HTML
-    let formattedText = text
+    // Convert markdown-style formatting to HTML (escape first so the response can't inject HTML)
+    let formattedText = escapeHtml(text)
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*(.+?)\*/g, '<em>$1</em>')
         .replace(/\n/g, '<br>');
 
     const label = analysisType === 'quick' ? 'Quick ID' : analysisType === 'detailed' ? 'Detailed Analysis' : analysisType === 'standard' ? 'Standard Analysis' : analysisType;
-    responseDiv.innerHTML = `<div class="analysis-type">${label}</div>${formattedText}`;
+    responseDiv.innerHTML = `<div class="analysis-type">${escapeHtml(label)}</div>${formattedText}`;
     responseDiv.classList.toggle('compact', analysisType === 'quick');
     resultsDiv.style.display = 'block';
 
@@ -668,10 +713,14 @@ function displayEagleResults(text, analysisType) {
     localStorage.setItem('eagleAnalyses', JSON.stringify(savedAnalyses));
 }
 
+function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function displayEagleError(message) {
     const resultsDiv = document.getElementById('eagle-results');
     const responseDiv = document.getElementById('eagle-response');
-    responseDiv.innerHTML = `<div class="error-message">❌ ${message}</div>`;
+    responseDiv.innerHTML = `<div class="error-message">❌ ${escapeHtml(message)}</div>`;
     resultsDiv.style.display = 'block';
 }
 

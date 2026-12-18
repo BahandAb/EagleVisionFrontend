@@ -1,22 +1,20 @@
 {
+  "id": "/",
   "name": "EagleVision",
   "short_name": "EagleVision",
   "description": "Live microscopy streaming for educators",
-  "start_url": "/",
+  "start_url": "/session",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#1e253f",
   "theme_color": "#1e253f",
   "icons": [
-    {
-      "src": "assets/EagleVisionLogo.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "assets/EagleVisionLogo.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Join a session", "url": "/session", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Host a session", "url": "/host", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

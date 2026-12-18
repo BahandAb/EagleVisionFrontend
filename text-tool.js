@@ -23,9 +23,11 @@
         const dx = pos.x - it.x, dy = pos.y - it.y;
         return { x: dx * c - dy * s, y: dx * s + dy * c };
     }
-    function geometry(it) { const m = metrics(it), p = PAD / scale; return { hw: m.w / 2 + p, hh: m.h / 2 + p, u: 1 / scale }; }
+    // Items are in world units (see WORLD in script.js); u = world units per on-screen pixel.
+    const screenPx = () => worldPerCssPx() / scale;
+    function geometry(it) { const u = screenPx(), m = metrics(it), p = PAD * u; return { hw: m.w / 2 + p, hh: m.h / 2 + p, u: u }; }
     function handleAt(it, pos) {
-        const l = local(it, pos), g = geometry(it), r = (touch ? 24 : 14) / scale;
+        const l = local(it, pos), g = geometry(it), r = (touch ? 24 : 14) * g.u;
         const near = (x, y) => Math.hypot(l.x - x, l.y - y) <= r;
         if (near(0, -g.hh - 24 * g.u)) return 'rotate';
         if (near(g.hw, g.hh)) return 'resize';
@@ -49,7 +51,7 @@
             const m = metrics(it);
             ctx.translate(it.x, it.y); ctx.rotate(it.rot || 0);
             ctx.font = 'bold ' + it.size + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.lineJoin = 'round'; ctx.fillStyle = it.color; ctx.strokeStyle = 'black'; ctx.lineWidth = Math.max(2, it.size / 8);
+            ctx.lineJoin = 'round'; ctx.fillStyle = it.color; ctx.strokeStyle = 'black'; ctx.lineWidth = Math.max(2 * worldPerCssPx(), it.size / 8);
             lines(it).forEach((l, i) => { const y = -m.h / 2 + m.lh * (i + 0.5); ctx.strokeText(l, 0, y); ctx.fillText(l, 0, y); });
         } else { // older/remote items without an anchor keep the original look
             ctx.font = 'bold ' + it.size + 'px Arial'; ctx.fillStyle = it.color; ctx.strokeStyle = 'black'; ctx.lineWidth = 3;
@@ -115,7 +117,7 @@
                 it.rot = a;
             } else if (drag.mode === 'resize') {
                 const d = Math.hypot(pos.x - it.x, pos.y - it.y);
-                it.size = Math.max(MIN_SIZE, Math.min(MAX_SIZE, drag.orig.size * d / drag.startDist));
+                const wp = worldPerCssPx(); it.size = Math.max(MIN_SIZE * wp, Math.min(MAX_SIZE * wp, drag.orig.size * d / drag.startDist));
             }
             redrawCanvas(); return;
         }
@@ -138,6 +140,7 @@
         selectedId = null; drag = null; redrawCanvas();
     };
     window.textToolSelectedId = () => selectedId;
+    window.textToolReposition = function () { if (editing && editorEl) positionEditor(editing.it); };
     window.textToolDeleteSelected = function () { const it = byId(selectedId); if (it && !editing) removeItem(it); };
 
     function removeItem(it) {
@@ -146,7 +149,7 @@
         selectedId = null; broadcastText(it, true); redrawCanvas();
     }
     function createAt(pos) {
-        const it = { type: 'text', id: newId(), anchor: 'c', x: pos.x, y: pos.y, text: '', color: drawColor, size: DEFAULT_SIZE, rot: 0 };
+        const it = { type: 'text', id: newId(), anchor: 'c', x: pos.x, y: pos.y, text: '', color: drawColor, size: DEFAULT_SIZE * worldPerCssPx(), rot: 0 };
         history.push(it); selectedId = it.id; startEdit(it, true);
     }
 
@@ -171,9 +174,10 @@
         return editorEl;
     }
     function positionEditor(it) {
-        editorEl.style.left = (panX + it.x * scale) + 'px';
-        editorEl.style.top = (panY + it.y * scale) + 'px';
-        editorEl.style.fontSize = (it.size * scale) + 'px';
+        const f = scale / worldPerCssPx(); // world units -> on-screen pixels
+        editorEl.style.left = (panX + it.x * f) + 'px';
+        editorEl.style.top = (panY + it.y * f) + 'px';
+        editorEl.style.fontSize = (it.size * f) + 'px';
         editorEl.style.color = it.color;
         editorEl.style.transform = 'translate(-50%, -50%) rotate(' + (it.rot || 0) + 'rad)';
     }

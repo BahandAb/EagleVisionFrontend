@@ -263,9 +263,12 @@ function connectSocket() {
   });
 
   socket.on('roster_update', data => {
-    // Backend sends roster as { sid: { name, role } } object
-    const rosterObj = data.roster || {};
-    roster = Object.entries(rosterObj).map(([id, info]) => ({ id, name: info.name || id }));
+    // Backend sends the roster itself as { sid: { name, role } } (older code read data.roster,
+    // which never existed, so the list and viewer count always stayed empty).
+    const rosterObj = (data && data.roster) || data || {};
+    roster = Object.entries(rosterObj)
+      .filter(([id, info]) => id !== socket.id && (!info || info.role !== 'admin'))
+      .map(([id, info]) => ({ id, name: (info && info.name) || id }));
     document.getElementById('hdr-viewers').textContent = `${roster.length} viewer${roster.length !== 1 ? 's' : ''}`;
     renderRoster();
   });
@@ -273,6 +276,15 @@ function connectSocket() {
   socket.on('connect_error', err => {
     setSocketStatus(false);
     console.warn('Socket error:', err.message);
+  });
+
+  // "Request Photo": the server asks the room for a photo; the host answers with the
+  // current framed view, which switches every student to Photo Mode.
+  socket.on('request_photo', () => {
+    if (!canvasEl || !canvasEl.width) return;
+    let img = canvasEl.toDataURL('image/jpeg', 0.75);
+    if (img.length > 900000) img = canvasEl.toDataURL('image/jpeg', 0.5); // server message size limit is ~1 MB
+    socket.emit('admin_broadcast_image', { room: sessionCode, image: img });
   });
 
   socket.on('host_error', data => {
@@ -526,17 +538,17 @@ function renderRoster() {
 // ── Admin commands ────────────────────────────
 function kickUser(studentId) {
   if (!socket) return;
-  socket.emit('kick_student', { code: sessionCode, adminKey, targetId: studentId });
+  socket.emit('kick_student', { room: sessionCode, key: adminKey, target_sid: studentId });
 }
 
 function triggerReturnLive() {
   if (!socket) return;
-  socket.emit('host_command', { code: sessionCode, adminKey, command: 'return_live' });
+  socket.emit('admin_return_live', { room: sessionCode, key: adminKey });
 }
 
 function triggerRequestPhoto() {
   if (!socket) return;
-  socket.emit('host_command', { code: sessionCode, adminKey, command: 'request_photo' });
+  socket.emit('admin_trigger_photo', { room: sessionCode, key: adminKey });
 }
 
 function setFollowMode() {
@@ -551,13 +563,13 @@ function setBroadcastMode() {
 
 function clearAllScreens() {
   if (!socket) return;
-  socket.emit('host_command', { code: sessionCode, adminKey, command: 'clear_screens' });
+  socket.emit('admin_clear_all', { room: sessionCode, key: adminKey });
 }
 
 function sendInstruction() {
   const text = document.getElementById('instruction-input').value.trim();
   if (!text || !socket) return;
-  socket.emit('host_command', { code: sessionCode, adminKey, command: 'instruction', text });
+  socket.emit('broadcast_instruction', { room: sessionCode, key: adminKey, message: text });
   document.getElementById('instruction-input').value = '';
 }
 

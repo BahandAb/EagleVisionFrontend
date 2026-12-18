@@ -6,8 +6,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EagleVision Workspace</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1e253f">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="/assets/icons/favicon-48.png">
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="EagleVision">
     <link rel="stylesheet" href="tokens.css?v=81bee42c">
-    <link rel="stylesheet" href="style.css?v=5e35ccc6">
+    <link rel="stylesheet" href="style.css?v=b11a598b">
     <link rel="stylesheet" href="themes.css?v=f6b7a437">
     <script>
         /* Apply the saved theme before first paint (no flash). Failures fall back to the default theme. */
@@ -407,6 +416,10 @@
 
                     <canvas id="annotationCanvas"></canvas>
                 </div>
+                <div id="viewportMessage" class="viewport-message" role="status" aria-live="polite" hidden>
+                    <span class="material-icons" aria-hidden="true"></span>
+                    <p class="viewport-message-text"></p>
+                </div>
             </div>
 
             <div class="toolbar-dock">
@@ -450,9 +463,9 @@
     </div>
 
     <script src="undo.js?v=bb0d0198"></script>
-    <script src="text-tool.js?v=099e2d11"></script>
-    <script src="script.js?v=e4c6cecb"></script>
-<script src="sw-register.js?v=0ea6aea7" defer></script>
+    <script src="text-tool.js?v=21b6d04b"></script>
+    <script src="script.js?v=b7a1a9fa"></script>
+<script src="sw-register.js?v=ee70dc11" defer></script>
 </body>
 
 </html>

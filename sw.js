@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eaglevision-v15';
+const CACHE_NAME = 'eaglevision-v16';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -16,6 +16,10 @@ const STATIC_ASSETS = [
   '/host.css',
   '/fonts.css',
   '/sw-register.js',
+  '/pwa-install.js',
+  '/manifest.json',
+  '/assets/icons/icon-192.png',
+  '/assets/icons/favicon-32.png',
   '/assets/fonts/fredoka-latin-700-normal.woff2',
   '/assets/fonts/poppins-latin-400-normal.woff2',
   '/landing.css',
